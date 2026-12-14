@@ -2,10 +2,10 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "dashboard-preview",
+      "name": "dashboard-live",
       "runtimeExecutable": "C:/Users/Alec/Downloads/git-telegram-monitor/.venv/Scripts/python.exe",
-      "runtimeArgs": ["-m", "http.server", "8099", "--directory", "preview"],
-      "port": 8099
+      "runtimeArgs": ["-m", "http.server", "8098", "--directory", "preview"],
+      "port": 8098
     }
   ]
 }

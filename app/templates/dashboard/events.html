@@ -42,7 +42,7 @@
         <td><a href="/dashboard/events/{{ e.delivery_id }}">{{ e.title or '—' }}</a></td>
         <td><span class="badge b-{{ e.severity }}">{{ e.severity }}</span></td>
         <td><span class="badge b-{{ e.status }}">{{ e.status }}</span></td>
-        <td><a href="/dashboard/events/{{ e.delivery_id }}">abrir</a></td>
+        <td><a href="/dashboard/events/{{ e.delivery_id }}" class="btn btn-sm">Abrir</a></td>
       </tr>
       {% endfor %}
     </tbody>
@@ -54,9 +54,9 @@
   {% if pages > 1 %}
   {% set base = '/dashboard/events?' ~ 'status=' ~ filters.status ~ '&severity=' ~ filters.severity ~ '&event_type=' ~ filters.event_type ~ '&q=' ~ filters.q %}
   <div class="pager">
-    {% if page > 1 %}<a href="{{ base }}&page={{ page - 1 }}">← anterior</a>{% else %}<span class="disabled">← anterior</span>{% endif %}
-    <span class="current">{{ page }} / {{ pages }}</span>
-    {% if page < pages %}<a href="{{ base }}&page={{ page + 1 }}">próxima →</a>{% else %}<span class="disabled">próxima →</span>{% endif %}
+    {% if page > 1 %}<a href="{{ base }}&page={{ page - 1 }}" class="btn btn-sm">← Anterior</a>{% else %}<span class="btn btn-sm disabled" style="opacity:0.5;cursor:not-allowed;">← Anterior</span>{% endif %}
+    <span style="padding: 4px 10px; font-weight: 600; color: var(--muted);">Pág. {{ page }} de {{ pages }}</span>
+    {% if page < pages %}<a href="{{ base }}&page={{ page + 1 }}" class="btn btn-sm">Próxima →</a>{% else %}<span class="btn btn-sm disabled" style="opacity:0.5;cursor:not-allowed;">Próxima →</span>{% endif %}
   </div>
   {% endif %}
 </div>

@@ -7,13 +7,31 @@ keyboard buttons on top without changing those handlers.
 
 from __future__ import annotations
 
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from app.handlers.dependabot import dependabot_severity, is_dependabot
 from app.handlers.dispatcher import format_event
 from app.models import GitHubPayload, InlineButton, Notification, Severity
 
 _MAX_BUTTONS = 4
+
+
+def _is_dashboard_url(value: object | None) -> bool:
+    if value is None:
+        return False
+    parsed = urlsplit(str(value))
+    return (
+        parsed.scheme in {"http", "https"}
+        and bool(parsed.hostname)
+        and parsed.username is None
+        and parsed.password is None
+    )
+
+
+def _dashboard_button(text: str, url: object | None, *, limit: int = 28) -> InlineButton | None:
+    if not _is_dashboard_url(url):
+        return None
+    return InlineButton(text=text[:limit], url=url)  # type: ignore[arg-type]
 
 
 def _is_github_url(value: object | None) -> bool:
@@ -85,7 +103,26 @@ def classify_severity(event_type: str, payload: GitHubPayload) -> Severity:
     return "info"
 
 
-def _build_buttons(event_type: str, payload: GitHubPayload) -> list[InlineButton]:
+def _dashboard_url(event_type: str, payload: GitHubPayload, base: str | None) -> str | None:
+    """Deep link into the dashboard for this event, when a base URL is configured."""
+    if base is None:
+        return None
+    base = base.rstrip("/")
+    search: dict[str, str] = {}
+    title = extract_title(payload)
+    if title:
+        search["q"] = title
+    if event_type in {"pull_request", "pull_request_review", "issue_comment", "workflow_run"}:
+        search["event_type"] = event_type
+    query = "&".join(f"{k}={quote(str(v))}" for k, v in search.items())
+    return f"{base}/dashboard/events?{query}" if query else f"{base}/dashboard/events"
+
+
+def _build_buttons(
+    event_type: str,
+    payload: GitHubPayload,
+    dashboard_base: str | None = None,
+) -> list[InlineButton]:
     buttons: list[InlineButton] = []
     repo_button = _button("Ver repositório", _repository_url(payload))
     if repo_button is not None:
@@ -109,6 +146,14 @@ def _build_buttons(event_type: str, payload: GitHubPayload) -> list[InlineButton
     if primary is not None:
         buttons.insert(0, primary)
 
+    # Dashboard deep-link button (uses localhost by default; swap the env var
+    # DASHBOARD_PUBLIC_URL for the real domain when available).
+    dashboard = _dashboard_url(event_type, payload, dashboard_base)
+    if dashboard is not None:
+        dash_button = _dashboard_button("📊 Dashboard", dashboard)
+        if dash_button is not None:
+            buttons.insert(0, dash_button)
+
     return buttons[:_MAX_BUTTONS]
 
 
@@ -123,12 +168,16 @@ def extract_title(payload: GitHubPayload) -> str:
     return ""
 
 
-def build_notification(event_type: str, payload: GitHubPayload) -> Notification | None:
+def build_notification(
+    event_type: str,
+    payload: GitHubPayload,
+    dashboard_base: str | None = None,
+) -> Notification | None:
     text = format_event(event_type, payload)
     if text is None:
         return None
     return Notification(
         text=text,
         severity=classify_severity(event_type, payload),
-        buttons=_build_buttons(event_type, payload),
+        buttons=_build_buttons(event_type, payload, dashboard_base),
     )

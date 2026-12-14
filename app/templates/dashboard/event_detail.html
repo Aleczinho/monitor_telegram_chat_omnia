@@ -1,7 +1,10 @@
 {% extends "dashboard/base.html" %}
 {% block title %}Evento{% endblock %}
 {% block content %}
-<p><a href="/dashboard/events">← Voltar para eventos</a></p>
+<div class="toolbar" style="margin-bottom: 6px;">
+  <a href="/dashboard/events" class="btn">← Voltar</a>
+  <a href="/dashboard" class="btn">🏠 Visão geral</a>
+</div>
 <h1>{{ event_icon(event.event_type) }} {{ event_label(event.event_type) }}</h1>
 
 <div class="grid-2">

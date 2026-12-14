@@ -33,11 +33,21 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     webhook_max_body_bytes: int = Field(default=1_048_576, ge=1024, le=10_485_760)
 
+    # Dashboard Web (read-only views over the event queue).
+    dashboard_enabled: bool = True
+    dashboard_username: str | None = None
+    dashboard_password: SecretStr | None = None
+    dashboard_page_size: int = Field(default=25, ge=5, le=200)
+
     # AI Analysis (optional)
     ai_provider: Literal["anthropic", "openai", "none"] = "none"
     ai_api_key: SecretStr | None = None
     ai_model: str | None = None
     ai_max_diff_bytes: int = Field(default=50_000, ge=1024, le=500_000)
+
+    # Public base URL of the dashboard, used to build "open in dashboard" links
+    # in Telegram messages. Leave empty to omit the button.
+    dashboard_public_url: str | None = None
 
     worker_poll_interval_seconds: float = Field(default=1.0, gt=0, le=60)
     worker_lease_seconds: int = Field(default=60, ge=10, le=3600)

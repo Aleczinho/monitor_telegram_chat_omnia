@@ -71,6 +71,11 @@
     .mono { font-family: var(--mono); font-size: 12.5px; }
     pre.message { background: var(--panel-2); padding: 14px; border-radius: 10px;
       overflow-x: auto; font-size: 13px; line-height: 1.55; white-space: pre-wrap; }
+    .btn { display: inline-block; padding: 6px 14px; border-radius: 8px; font-weight: 600;
+      background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
+      transition: all 0.2s; cursor: pointer; text-decoration: none; font-size: 13px; }
+    .btn:hover { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+    .btn-sm { padding: 4px 10px; font-size: 12px; }
     .toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; align-items: center; }
     .toolbar select, .toolbar input { background: var(--panel-2); color: var(--text);
       border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font: inherit; }

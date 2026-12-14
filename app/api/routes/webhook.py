@@ -91,7 +91,7 @@ async def receive_github_webhook(request: Request) -> dict[str, str]:
         )
         raise HTTPException(status_code=403, detail="Repository is not allowed")
 
-    notification = build_notification(event_type, payload)
+    notification = build_notification(event_type, payload, settings.dashboard_public_url)
     message = notification.text if notification is not None else None
     severity = notification.severity if notification is not None else "info"
     buttons = (
