@@ -16,10 +16,10 @@ def test_dashboard_button_is_included_when_url_is_provided():
     # URL provided
     notif = build_notification("pull_request", payload, "https://dashboard.example.com")
     assert notif is not None
-    assert any(b.text == "📊 Dashboard" for b in notif.buttons)
+    assert any(b.text == "Dashboard" for b in notif.buttons)
     assert str(notif.buttons[0].url) == "https://dashboard.example.com/dashboard/events?q=X&event_type=pull_request"
 
     # No URL provided
     notif_none = build_notification("pull_request", payload, None)
     assert notif_none is not None
-    assert not any(b.text == "📊 Dashboard" for b in notif_none.buttons)
+    assert not any(b.text == "Dashboard" for b in notif_none.buttons)

@@ -150,7 +150,7 @@ def _build_buttons(
     # DASHBOARD_PUBLIC_URL for the real domain when available).
     dashboard = _dashboard_url(event_type, payload, dashboard_base)
     if dashboard is not None:
-        dash_button = _dashboard_button("📊 Dashboard", dashboard)
+        dash_button = _dashboard_button("Dashboard", dashboard)
         if dash_button is not None:
             buttons.insert(0, dash_button)
 
