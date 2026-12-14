@@ -8,6 +8,7 @@ import aiosqlite
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import ValidationError
 
+from app.config import Settings
 from app.formatting import strip_html
 from app.handlers import build_notification, extract_title
 from app.metrics import metrics
@@ -18,6 +19,14 @@ from app.security import normalize_delivery_id, verify_github_signature
 logger = logging.getLogger(__name__)
 router = APIRouter()
 _EVENT_PATTERN = re.compile(r"[a-z_]{1,64}\Z")
+
+
+async def _repository_allowed(queue: QueueStore, settings: Settings, full_name: str) -> bool:
+    """Allowlist = the configured repository plus enabled rows in ``repositories``."""
+    if full_name == settings.github_repository.casefold():
+        return True
+    repos = await queue.list_repositories()
+    return any(r["full_name"] == full_name and r["enabled"] for r in repos)
 
 
 async def _read_limited_body(request: Request, limit: int) -> bytes:
@@ -73,7 +82,9 @@ async def receive_github_webhook(request: Request) -> dict[str, str]:
         )
         raise HTTPException(status_code=400, detail="Invalid webhook payload") from exc
 
-    if payload.repository.full_name.casefold() != settings.github_repository.casefold():
+    requested_repo = payload.repository.full_name.casefold()
+    allowed = await _repository_allowed(queue, settings, requested_repo)
+    if not allowed:
         logger.warning(
             "webhook_repository_rejected",
             extra={"delivery_id": delivery_id, "event_type": event_type},

@@ -76,6 +76,11 @@ class QueueStore:
                     sent_at REAL,
                     last_error TEXT
                 );
+                CREATE TABLE IF NOT EXISTS repositories (
+                    full_name TEXT PRIMARY KEY,
+                    enabled INTEGER NOT NULL DEFAULT 1,
+                    created_at REAL NOT NULL
+                );
                 CREATE INDEX IF NOT EXISTS idx_webhook_events_ready
                     ON webhook_events(status, available_at, lease_until, received_at);
                 CREATE INDEX IF NOT EXISTS idx_webhook_events_type
@@ -429,3 +434,32 @@ class QueueStore:
             ) as cursor:
                 rows = await cursor.fetchall()
         return {row["repository"]: int(row["count"]) for row in rows}
+
+    async def get_repository(self, full_name: str) -> dict[str, object] | None:
+        async with self._connection() as connection:
+            async with connection.execute(
+                "SELECT full_name, enabled, created_at FROM repositories WHERE full_name = ?",
+                (full_name.casefold(),),
+            ) as cursor:
+                row = await cursor.fetchone()
+        return dict(row) if row else None
+
+    async def upsert_repository(self, full_name: str, enabled: bool = True) -> None:
+        async with self._connection() as connection:
+            await connection.execute(
+                """
+                INSERT INTO repositories (full_name, enabled, created_at)
+                VALUES (?, ?, ?)
+                ON CONFLICT(full_name) DO UPDATE SET enabled = excluded.enabled
+                """,
+                (full_name.casefold(), 1 if enabled else 0, time.time()),
+            )
+            await connection.commit()
+
+    async def list_repositories(self) -> list[dict[str, object]]:
+        async with self._connection() as connection:
+            async with connection.execute(
+                "SELECT full_name, enabled, created_at FROM repositories ORDER BY full_name"
+            ) as cursor:
+                rows = await cursor.fetchall()
+        return [dict(r) for r in rows]
