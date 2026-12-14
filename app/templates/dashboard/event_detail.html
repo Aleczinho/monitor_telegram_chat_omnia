@@ -1,0 +1,41 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Evento{% endblock %}
+{% block content %}
+<p><a href="/dashboard/events">← Voltar para eventos</a></p>
+<h1>{{ event_icon(event.event_type) }} {{ event_label(event.event_type) }}</h1>
+
+<div class="grid-2">
+  <div class="panel">
+    <h2>Detalhes</h2>
+    <table>
+      <tbody>
+        <tr><td class="muted">Título</td><td>{{ event.title or '—' }}</td></tr>
+        <tr><td class="muted">Repositório</td><td class="mono">{{ event.repository or '—' }}</td></tr>
+        <tr><td class="muted">Ação</td><td class="mono">{{ event.action or '—' }}</td></tr>
+        <tr><td class="muted">Severidade</td><td><span class="badge b-{{ event.severity }}">{{ event.severity }}</span></td></tr>
+        <tr><td class="muted">Status</td><td><span class="badge b-{{ event.status }}">{{ event.status }}</span></td></tr>
+        <tr><td class="muted">Tentativas</td><td class="mono">{{ event.attempts }}</td></tr>
+        <tr><td class="muted">Recebido</td><td class="mono">{{ format_datetime(event.received_at) }}</td></tr>
+        <tr><td class="muted">Enviado</td><td class="mono">{{ format_datetime(event.sent_at) }}</td></tr>
+        {% if event.last_error %}<tr><td class="muted">Último erro</td><td class="mono">{{ event.last_error }}</td></tr>{% endif %}
+        <tr><td class="muted">Delivery ID</td><td class="mono">{{ event.delivery_id }}</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="panel">
+    <h2>Mensagem enviada (Telegram)</h2>
+    {% if event.message_html %}
+    <pre class="message">{{ event.message_html }}</pre>
+    {% else %}
+    <div class="empty">Evento sem mensagem (ignorado).</div>
+    {% endif %}
+    {% if event.buttons %}
+    <h2 style="margin-top:16px;">Botões</h2>
+    {% for b in event.buttons %}
+    <div><a href="{{ b.url }}" rel="noopener noreferrer" target="_blank">{{ b.text }}</a></div>
+    {% endfor %}
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

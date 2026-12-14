@@ -10,6 +10,8 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 from app import __version__
 from app.api.routes.webhook import router as webhook_router
 from app.config import Settings
+from app.dashboard import api_router as dashboard_api_router
+from app.dashboard import router as dashboard_router
 from app.logging_config import configure_logging
 from app.middleware import RequestContextMiddleware, SecurityHeadersMiddleware
 from app.observability import render_metrics
@@ -44,6 +46,8 @@ def create_app(
     application.add_middleware(SecurityHeadersMiddleware)
     application.add_middleware(RequestContextMiddleware)
     application.include_router(webhook_router)
+    application.include_router(dashboard_router)
+    application.include_router(dashboard_api_router)
 
     @application.get("/")
     async def service_info() -> dict[str, str]:

@@ -8,7 +8,8 @@ import aiosqlite
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import ValidationError
 
-from app.handlers import build_notification
+from app.formatting import strip_html
+from app.handlers import build_notification, extract_title
 from app.metrics import metrics
 from app.models import GitHubPayload
 from app.queue_store import QueueStore
@@ -95,6 +96,10 @@ async def receive_github_webhook(request: Request) -> dict[str, str]:
             message,
             severity,
             buttons,
+            repository=payload.repository.full_name,
+            title=extract_title(payload),
+            action=payload.action or "",
+            text_plain=strip_html(message) if message is not None else "",
         )
     except (aiosqlite.Error, OSError, sqlite3.Error) as exc:
         metrics.inc("webhook_errored_total", error=type(exc).__name__)

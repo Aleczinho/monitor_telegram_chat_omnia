@@ -104,6 +104,9 @@ Copie `.env.example` para `.env` e preencha os valores:
 | `WORKER_RETRY_BASE_SECONDS` | Não | Base do backoff exponencial. |
 | `DEDUP_RETENTION_DAYS` | Não | Retenção de entregas concluídas/ignoradas; padrão 90 dias. |
 | `WORKER_HTTP_HOST` / `WORKER_HTTP_PORT` | Não | Habilita um servidor HTTP de observabilidade no worker (`/health`, `/health/ready`, `/metrics`). Vazio desabilita. |
+| `DASHBOARD_ENABLED` | Não | Liga/desliga o Dashboard Web; padrão `true`. |
+| `DASHBOARD_USERNAME` / `DASHBOARD_PASSWORD` | Não | Credenciais HTTP Basic do dashboard. Vazias = aberto. |
+| `DASHBOARD_PAGE_SIZE` | Não | Itens por página na lista de eventos; padrão 25. |
 
 As configurações obrigatórias são validadas na inicialização do processo correspondente: a API exige `GITHUB_WEBHOOK_SECRET`; o worker exige `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID`. Valores secretos são mascarados pelo tipo `SecretStr`. No Compose, cada serviço recebe apenas os segredos de que precisa. Nunca versione `.env`.
 
@@ -185,9 +188,26 @@ O nome do nó `compute01` deve corresponder exatamente a um nó do Swarm, e a po
 - `GET /health`: liveness simples.
 - `GET /health/ready`: confirma que o SQLite está acessível.
 - `GET /metrics`: métricas em formato Prometheus (contadores de webhooks/entregas e gauges da fila).
-- `GET /`: nome e versão do serviço.
+- `GET /` e `GET /dashboard*`: Dashboard Web (páginas HTML com visão geral e lista de eventos).
+- `GET /api/overview`, `GET /api/events`, `GET /api/events/{delivery_id}`: API JSON consumida pelo dashboard.
 
 O worker, quando `WORKER_HTTP_PORT` está definido, expõe `/health`, `/health/ready` e `/metrics` em porta própria (padrão do Compose: `8068`). Não há endpoints administrativos.
+
+## Dashboard Web
+
+O Dashboard é renderizado pelo próprio servidor (Jinja2) e também expõe uma API JSON, tudo em modo somente-leitura sobre a mesma fila persistida.
+
+- **`/dashboard`** — visão geral com KPIs (repositórios, eventos hoje, alertas high/critical) e o gráfico de eventos dos últimos 14 dias.
+- **`/dashboard/events`** — eventos com filtros (status, severidade, tipo, texto), ordenados do mais recente para o mais antigo e paginados.
+- **`/dashboard/events/{id}`** — detalhe de um evento com a mensagem HTML final e os metadados (repositório, título, ação, botões).
+- **`/api/overview`** e **`/api/events`** — endpoints JSON (respeitam `Accept: application/json`).
+
+### Autenticação
+
+Se `DASHBOARD_USERNAME` e `DASHBOARD_PASSWORD` forem configurados, o dashboard exige HTTP Basic; caso contrário permanece aberto (não recomendado em produção). O worker nunca expõe o dashboard.
+
+- `DASHBOARD_ENABLED=false` desliga as rotas do dashboard (retorna `404`).
+- `DASHBOARD_PAGE_SIZE` controla a paginação (padrão 25).
 
 ## Observabilidade
 

@@ -44,6 +44,29 @@ async def test_worker_sends_and_marks_event_sent(settings):
 
 
 @pytest.mark.asyncio
+async def test_worker_passes_buttons_through(settings):
+    queue = QueueStore(settings.database_path)
+    await queue.initialize()
+    buttons = [
+        {"text": "Abrir PR", "url": "https://github.com/o/r/pull/1"},
+        {"text": "Ver repositório", "url": "https://github.com/o/r"},
+    ]
+    await queue.enqueue(
+        "delivery-buttons",
+        body_digest("buttons-payload"),
+        "pull_request",
+        "<b>PR</b>",
+        "high",
+        buttons,
+    )
+    telegram = FakeTelegram()
+
+    await TelegramWorker(settings, queue, telegram).run_once()
+
+    assert telegram.buttons == [buttons]
+
+
+@pytest.mark.asyncio
 async def test_worker_reschedules_transient_telegram_error(settings):
     queue = QueueStore(settings.database_path)
     await queue.initialize()

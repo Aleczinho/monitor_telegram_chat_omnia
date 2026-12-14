@@ -1,0 +1,100 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Visão geral{% endblock %}
+{% block content %}
+<h1>Visão geral</h1>
+
+<div class="kpis">
+  <div class="kpi"><div class="value">{{ kpis.repositories }}</div><div class="label">Repositórios</div></div>
+  <div class="kpi"><div class="value">{{ kpis.events_24h }}</div><div class="label">Eventos hoje (UTC)</div></div>
+  <div class="kpi"><div class="value">{{ kpis.alerts }}</div><div class="label">Alertas (high/critical)</div></div>
+  <div class="kpi"><div class="value">{{ kpis.total_events }}</div><div class="label">Eventos no histórico</div></div>
+  <div class="kpi"><div class="value">{{ kpis.queue_pending }}</div><div class="label">Na fila (pendentes)</div></div>
+  <div class="kpi"><div class="value">{{ kpis.queue_failed }}</div><div class="label">Falhas</div></div>
+</div>
+
+<div class="grid-2">
+  <div class="panel">
+    <h2>Atividade recente</h2>
+    {% if recent_events %}
+    <table>
+      <thead><tr><th>Quando</th><th>Evento</th><th>Título</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for e in recent_events %}
+        <tr>
+          <td class="muted" title="{{ format_datetime(e.received_at) }}">{{ relative_time(e.received_at) }}</td>
+          <td>{{ event_icon(e.event_type) }} {{ event_label(e.event_type) }}</td>
+          <td><a href="/dashboard/events/{{ e.delivery_id }}">{{ e.title or '—' }}</a></td>
+          <td><span class="badge b-{{ e.status }}">{{ e.status }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="empty">Nenhum evento recebido ainda.</div>
+    {% endif %}
+  </div>
+
+  <div class="panel">
+    <h2>Distribuição de eventos</h2>
+    {% if event_types %}
+      {% set max_type = (event_types.values() | max) %}
+      {% for name, count in event_types.items() %}
+      <div class="dist-row">
+        <span class="name">{{ event_icon(name) }} {{ event_label(name) }}</span>
+        <span class="bar-track"><span class="bar-fill" style="width: {{ (count / max_type * 100) | round(1) }}%"></span></span>
+        <span class="count">{{ count }}</span>
+      </div>
+      {% endfor %}
+    {% else %}
+      <div class="empty">Sem dados.</div>
+    {% endif %}
+
+    <h2 style="margin-top: 22px;">Por severidade</h2>
+    {% if severities %}
+      {% for name, count in severities.items() %}
+      <div class="dist-row">
+        <span class="name"><span class="badge b-{{ name }}">{{ name }}</span></span>
+        <span class="bar-track"><span class="bar-fill" style="width: {{ (count / (severities.values() | max) * 100) | round(1) }}%"></span></span>
+        <span class="count">{{ count }}</span>
+      </div>
+      {% endfor %}
+    {% else %}
+      <div class="empty">Sem dados.</div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="panel">
+    <h2>Eventos por dia (14 dias)</h2>
+    <div class="bars">
+      {% for d in daily %}
+      <div class="bar" style="height: {{ (d.count / max_daily * 100) | round(1) }}%;"
+           data-tip="{{ d.day }}: {{ d.count }}"></div>
+      {% endfor %}
+    </div>
+    <div class="bars" style="height: auto;">
+      {% for d in daily %}
+      <div class="bar-label">{{ d.day[8:] }}/{{ d.day[5:7] }}</div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Saúde da integração</h2>
+    <table>
+      <tbody>
+        <tr><td>Pendentes</td><td class="mono">{{ health.pending }}</td></tr>
+        <tr><td>Em processamento</td><td class="mono">{{ health.processing }}</td></tr>
+        <tr><td>Enviadas</td><td class="mono">{{ health.sent }}</td></tr>
+        <tr><td>Falhas</td><td class="mono">{{ health.failed }}</td></tr>
+        <tr><td>Item mais antigo na fila</td><td class="mono">{{ kpis.oldest_pending_age }}</td></tr>
+      </tbody>
+    </table>
+    <p class="muted" style="font-size:12.5px;margin-top:12px;">
+      Readiness: <a href="/health/ready">/health/ready</a> ·
+      Métricas: <a href="/metrics">/metrics</a>
+    </p>
+  </div>
+</div>
+{% endblock %}

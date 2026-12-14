@@ -131,7 +131,7 @@ def test_oversized_body_is_rejected(app, settings):
 
 
 def test_database_failure_returns_503(client, pull_request_payload, monkeypatch):
-    async def fail_enqueue(*_: object) -> None:
+    async def fail_enqueue(*_args: object, **_kwargs: object) -> None:
         raise sqlite3.OperationalError("database is locked")
 
     monkeypatch.setattr(client.app.state.queue, "enqueue", fail_enqueue)
@@ -186,10 +186,12 @@ def test_request_id_from_gateway_is_propagated(client):
     assert response.headers["X-Request-Id"] == "gateway-abc"
 
 
-def test_csp_applies_to_api_but_not_to_html_docs(client):
+def test_csp_is_strict_for_api_and_relaxed_for_html(client):
     api_response = client.get("/health")
     assert api_response.headers.get("Content-Security-Policy") == "default-src 'none'"
 
     docs_response = client.get("/docs")
     assert docs_response.status_code == 200
-    assert "Content-Security-Policy" not in docs_response.headers
+    html_csp = docs_response.headers.get("Content-Security-Policy", "")
+    assert "default-src 'self'" in html_csp
+    assert "frame-ancestors 'none'" in html_csp

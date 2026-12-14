@@ -67,4 +67,11 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         content_type = response.headers.get("content-type", "")
         if "text/html" not in content_type.lower():
             response.headers.setdefault("Content-Security-Policy", self._API_CSP)
+        else:
+            # HTML pages (API docs, dashboard) may use inline styles/scripts.
+            response.headers.setdefault(
+                "Content-Security-Policy",
+                "default-src 'self'; style-src 'self' 'unsafe-inline'; "
+                "img-src 'self' data:; frame-ancestors 'none'",
+            )
         return response

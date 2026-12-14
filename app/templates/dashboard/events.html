@@ -1,0 +1,63 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Eventos{% endblock %}
+{% block content %}
+<h1>Eventos <span class="muted" style="font-size:14px;font-weight:400;">({{ total }} no total)</span></h1>
+
+<form class="toolbar" method="get" action="/dashboard/events">
+  <input type="search" name="q" placeholder="Buscar título / repositório…" value="{{ filters.q }}" size="26">
+  <select name="status">
+    <option value="">Status: todos</option>
+    {% for s in ['pending', 'processing', 'sent', 'ignored', 'failed'] %}
+    <option value="{{ s }}" {{ 'selected' if filters.status == s else '' }}>{{ s }}</option>
+    {% endfor %}
+  </select>
+  <select name="severity">
+    <option value="">Severidade: todas</option>
+    {% for s in ['critical', 'high', 'info', 'low'] %}
+    <option value="{{ s }}" {{ 'selected' if filters.severity == s else '' }}>{{ s }}</option>
+    {% endfor %}
+  </select>
+  <select name="event_type">
+    <option value="">Tipo: todos</option>
+    {% for t in event_type_options %}
+    <option value="{{ t }}" {{ 'selected' if filters.event_type == t else '' }}>{{ event_label(t) }}</option>
+    {% endfor %}
+  </select>
+  <button type="submit">Filtrar</button>
+  <a href="/dashboard/events" class="muted" style="align-self:center;">limpar</a>
+</form>
+
+<div class="panel">
+  {% if events %}
+  <table>
+    <thead>
+      <tr><th>Quando</th><th>Tipo</th><th>Repositório</th><th>Título</th><th>Severidade</th><th>Status</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for e in events %}
+      <tr>
+        <td class="muted" title="{{ format_datetime(e.received_at) }}">{{ relative_time(e.received_at) }}</td>
+        <td>{{ event_icon(e.event_type) }} {{ event_label(e.event_type) }}</td>
+        <td class="mono">{{ e.repository or '—' }}</td>
+        <td><a href="/dashboard/events/{{ e.delivery_id }}">{{ e.title or '—' }}</a></td>
+        <td><span class="badge b-{{ e.severity }}">{{ e.severity }}</span></td>
+        <td><span class="badge b-{{ e.status }}">{{ e.status }}</span></td>
+        <td><a href="/dashboard/events/{{ e.delivery_id }}">abrir</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty">Nenhum evento encontrado com esses filtros.</div>
+  {% endif %}
+
+  {% if pages > 1 %}
+  {% set base = '/dashboard/events?' ~ 'status=' ~ filters.status ~ '&severity=' ~ filters.severity ~ '&event_type=' ~ filters.event_type ~ '&q=' ~ filters.q %}
+  <div class="pager">
+    {% if page > 1 %}<a href="{{ base }}&page={{ page - 1 }}">← anterior</a>{% else %}<span class="disabled">← anterior</span>{% endif %}
+    <span class="current">{{ page }} / {{ pages }}</span>
+    {% if page < pages %}<a href="{{ base }}&page={{ page + 1 }}">próxima →</a>{% else %}<span class="disabled">próxima →</span>{% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

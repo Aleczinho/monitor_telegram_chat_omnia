@@ -1,4 +1,5 @@
 import asyncio
+import datetime
 import json
 import time
 from collections.abc import AsyncIterator
@@ -10,6 +11,7 @@ from typing import Literal
 import aiosqlite
 
 QueueStatus = Literal["pending", "processing", "sent", "ignored", "failed"]
+_RETENTION_DEFAULT = 90
 
 
 @dataclass(frozen=True, slots=True)
@@ -20,6 +22,8 @@ class QueueItem:
     attempts: int
     severity: str = "info"
     buttons: list[dict[str, str]] = field(default_factory=list)
+    repository: str = ""
+    title: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,6 +65,10 @@ class QueueStore:
                     message_html TEXT,
                     severity TEXT NOT NULL DEFAULT 'info',
                     buttons TEXT NOT NULL DEFAULT '[]',
+                    repository TEXT NOT NULL DEFAULT '',
+                    title TEXT NOT NULL DEFAULT '',
+                    action TEXT NOT NULL DEFAULT '',
+                    text_plain TEXT NOT NULL DEFAULT '',
                     received_at REAL NOT NULL,
                     available_at REAL NOT NULL,
                     attempts INTEGER NOT NULL DEFAULT 0,
@@ -72,6 +80,8 @@ class QueueStore:
                     ON webhook_events(status, available_at, lease_until, received_at);
                 CREATE INDEX IF NOT EXISTS idx_webhook_events_type
                     ON webhook_events(event_type, received_at);
+                CREATE INDEX IF NOT EXISTS idx_webhook_events_received
+                    ON webhook_events(received_at);
                 """
             )
             await self._migrate(connection)
@@ -90,6 +100,11 @@ class QueueStore:
             await connection.execute(
                 "ALTER TABLE webhook_events ADD COLUMN buttons TEXT NOT NULL DEFAULT '[]'"
             )
+        for column in ("repository", "title", "action", "text_plain"):
+            if column not in existing:
+                await connection.execute(
+                    f"ALTER TABLE webhook_events ADD COLUMN {column} TEXT NOT NULL DEFAULT ''"
+                )
 
     async def check_ready(self) -> None:
         async with self._connection() as connection:
@@ -104,6 +119,10 @@ class QueueStore:
         message_html: str | None,
         severity: str = "info",
         buttons: list[dict[str, str]] | None = None,
+        repository: str = "",
+        title: str = "",
+        action: str = "",
+        text_plain: str = "",
     ) -> EnqueueResult:
         now = time.time()
         status: QueueStatus = "pending" if message_html is not None else "ignored"
@@ -113,8 +132,9 @@ class QueueStore:
                 """
                 INSERT OR IGNORE INTO webhook_events (
                     delivery_id, body_digest, event_type, status, message_html,
-                    severity, buttons, received_at, available_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    severity, buttons, repository, title, action, text_plain,
+                    received_at, available_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     delivery_id,
@@ -124,6 +144,10 @@ class QueueStore:
                     message_html,
                     severity,
                     buttons_json,
+                    repository,
+                    title,
+                    action,
+                    text_plain,
                     now,
                     now,
                 ),
@@ -262,3 +286,146 @@ class QueueStore:
         if row is None or row["oldest"] is None:
             return 0.0
         return max(0.0, current - row["oldest"])
+
+    # ------------------------------------------------------------------
+    # Dashboard read queries
+    # ------------------------------------------------------------------
+    _LIST_COLUMNS = (
+        "delivery_id, event_type, status, severity, repository, title, action, "
+        "message_html, received_at, sent_at, attempts, last_error"
+    )
+
+    async def list_events(
+        self,
+        limit: int = 25,
+        offset: int = 0,
+        status: str | None = None,
+        event_type: str | None = None,
+        severity: str | None = None,
+        search: str | None = None,
+    ) -> tuple[list[dict[str, object]], int]:
+        where: list[str] = []
+        params: list[object] = []
+        if status:
+            where.append("status = ?")
+            params.append(status)
+        if event_type:
+            where.append("event_type = ?")
+            params.append(event_type)
+        if severity:
+            where.append("severity = ?")
+            params.append(severity)
+        if search:
+            where.append("(title LIKE ? OR repository LIKE ? OR text_plain LIKE ?)")
+            like = f"%{search}%"
+            params.extend([like, like, like])
+        clause = f"WHERE {' AND '.join(where)}" if where else ""
+
+        async with self._connection() as connection:
+            async with connection.execute(
+                f"SELECT COUNT(*) AS total FROM webhook_events {clause}",
+                params,
+            ) as cursor:
+                total_row = await cursor.fetchone()
+            total = int(total_row["total"]) if total_row is not None else 0
+
+            async with connection.execute(
+                f"""
+                SELECT {self._LIST_COLUMNS}
+                FROM webhook_events
+                {clause}
+                ORDER BY received_at DESC, delivery_id
+                LIMIT ? OFFSET ?
+                """,
+                [*params, limit, offset],
+            ) as cursor:
+                rows = await cursor.fetchall()
+        return [dict(row) for row in rows], total
+
+    async def get_event(self, delivery_id: str) -> dict[str, object] | None:
+        async with self._connection() as connection:
+            async with connection.execute(
+                """
+                SELECT delivery_id, event_type, status, severity, repository, title,
+                       action, message_html, buttons, received_at, sent_at, attempts,
+                       last_error, available_at, lease_until
+                FROM webhook_events
+                WHERE delivery_id = ?
+                """,
+                (delivery_id,),
+            ) as cursor:
+                row = await cursor.fetchone()
+        if row is None:
+            return None
+        record = dict(row)
+        record["buttons"] = self._parse_buttons(record.get("buttons"))  # type: ignore[arg-type]
+        return record
+
+    async def event_type_counts(self, since: float | None = None) -> dict[str, int]:
+        clause = "WHERE received_at >= ?" if since is not None else ""
+        params = (since,) if since is not None else ()
+        async with self._connection() as connection:
+            async with connection.execute(
+                f"SELECT event_type, COUNT(*) AS count FROM webhook_events {clause} "
+                "GROUP BY event_type ORDER BY count DESC",
+                params,
+            ) as cursor:
+                rows = await cursor.fetchall()
+        return {row["event_type"]: int(row["count"]) for row in rows}
+
+    async def severity_counts(self, since: float | None = None) -> dict[str, int]:
+        clause = "WHERE received_at >= ?" if since is not None else ""
+        params = (since,) if since is not None else ()
+        async with self._connection() as connection:
+            async with connection.execute(
+                f"SELECT severity, COUNT(*) AS count FROM webhook_events {clause} "
+                "GROUP BY severity",
+                params,
+            ) as cursor:
+                rows = await cursor.fetchall()
+        return {row["severity"]: int(row["count"]) for row in rows}
+
+    async def daily_counts(
+        self,
+        days: int = 14,
+        now: float | None = None,
+    ) -> list[dict[str, object]]:
+        """Event counts per UTC day for the last ``days`` days (oldest first)."""
+        current = datetime.datetime.fromtimestamp(time.time() if now is None else now, datetime.UTC)
+        start_day = (current - datetime.timedelta(days=days - 1)).replace(
+            hour=0, minute=0, second=0, microsecond=0
+        )
+        since = start_day.timestamp()
+        async with self._connection() as connection:
+            async with connection.execute(
+                "SELECT received_at FROM webhook_events WHERE received_at >= ?",
+                (since,),
+            ) as cursor:
+                rows = await cursor.fetchall()
+
+        buckets: dict[str, int] = {}
+        for offset in range(days):
+            day = (start_day + datetime.timedelta(days=offset)).strftime("%Y-%m-%d")
+            buckets[day] = 0
+        for row in rows:
+            day = datetime.datetime.fromtimestamp(row["received_at"], datetime.UTC).strftime(
+                "%Y-%m-%d"
+            )
+            if day in buckets:
+                buckets[day] += 1
+        return [{"day": day, "count": count} for day, count in buckets.items()]
+
+    async def repository_counts(self, since: float | None = None) -> dict[str, int]:
+        clause = "WHERE repository != ''"
+        params: list[object] = []
+        if since is not None:
+            clause += " AND received_at >= ?"
+            params.append(since)
+        async with self._connection() as connection:
+            async with connection.execute(
+                f"SELECT repository, COUNT(*) AS count FROM webhook_events {clause} "
+                "GROUP BY repository ORDER BY count DESC",
+                params,
+            ) as cursor:
+                rows = await cursor.fetchall()
+        return {row["repository"]: int(row["count"]) for row in rows}

@@ -93,7 +93,7 @@ docker-stack.yml       Stack Swarm (Portainer)
 | 04 Análise de modificações | **Ausente** | Não classifica alterações por área. |
 | 05 IA opcional | **Ausente** | Sem provedores; monitoramento não depende de IA (bom). |
 | 06 Telegram Bot | **Parcial** | Alertas + botões inline; **sem comandos** (`/repos`, `/status` etc.). |
-| 07 Dashboard Web | **Ausente** | Apenas API + health/metrics. |
+| 07 Dashboard Web | **Parcial → entregue** | Visão geral, lista/detalhe de eventos, API JSON e auth opcional (server-side Jinja2). |
 | 08 Produção/estabilização | **Parcial → reforçado** | Observabilidade (métricas), CI e pre-commit adicionados nesta entrega. |
 
 ## 8. Riscos e dívida técnica priorizados
@@ -111,14 +111,17 @@ Foco em **fundação confiável** antes de interfaces amplas — coerente com o
 
 - Observabilidade: `/metrics` (API e worker), gauges da fila, log estruturado com
   `request_id`, middleware de segurança e correlação.
-- Task 03 (entregue): detecção/formatacão de PRs do Dependabot com classificação de versão.
+- Task 01 (entregue): este relatório de auditoria.
+- Task 03 (entregue): detecção/formatação de PRs do Dependabot com classificação de versão.
 - Task 04 (parcial): severidade de evento + botões inline persistidos e enviados.
+- Task 05 (entregue): Dashboard Web server-rendered (Jinja2) com visão geral, lista
+  filtrável/paginada de eventos, tela de detalhe, API JSON e autenticação HTTP Basic
+  opcional. Layout responsivo e sem build de front-end.
 - Task 08 (parcial): CI (lint + format + testes + build), pre-commit, `.env.example`,
   endurecimento de cabeçalhos, migração de schema e documentação.
-- Task 01: este relatório.
 
-**Não incluído** (próximas Tasks, ver seção 10): Dashboard, comandos do bot, IA,
-relatórios periódicos.
+**Não incluído** (próximas Tasks, ver seção 10): comandos do bot, IA, relatórios
+periódicos, cadastro de múltiplos repositórios.
 
 ## 10. Próximas Tasks sugeridas (com critérios de aceite)
 

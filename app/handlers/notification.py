@@ -112,6 +112,17 @@ def _build_buttons(event_type: str, payload: GitHubPayload) -> list[InlineButton
     return buttons[:_MAX_BUTTONS]
 
 
+def extract_title(payload: GitHubPayload) -> str:
+    """Short human-readable subject for the activity feed / dashboard."""
+    if payload.pull_request is not None:
+        return payload.pull_request.title
+    if payload.issue is not None:
+        return payload.issue.title
+    if payload.workflow_run is not None:
+        return payload.workflow_run.name
+    return ""
+
+
 def build_notification(event_type: str, payload: GitHubPayload) -> Notification | None:
     text = format_event(event_type, payload)
     if text is None:

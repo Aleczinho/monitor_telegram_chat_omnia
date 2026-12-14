@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Omnia{% endblock %} · Monitor Telegram Chat Omnia</title>
+  <style>
+    :root {
+      --bg: #0f172a; --panel: #1e293b; --panel-2: #273549; --text: #e2e8f0;
+      --muted: #94a3b8; --border: #334155; --accent: #38bdf8; --ok: #4ade80;
+      --warn: #facc15; --high: #fb923c; --crit: #f87171; --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text);
+      font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    header { background: var(--panel); border-bottom: 1px solid var(--border);
+      padding: 10px 20px; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+    header .brand { font-weight: 700; letter-spacing: .06em; color: var(--text); }
+    header .brand small { color: var(--muted); font-weight: 400; margin-left: 6px; }
+    nav { display: flex; gap: 4px; }
+    nav a { padding: 6px 12px; border-radius: 8px; color: var(--muted); font-weight: 500; }
+    nav a:hover { color: var(--text); text-decoration: none; background: var(--panel-2); }
+    nav a.active { color: var(--bg); background: var(--accent); }
+    header .spacer { flex: 1; }
+    header .env { color: var(--muted); font-size: 12px; font-family: var(--mono); }
+    main { max-width: 1180px; margin: 24px auto 60px; padding: 0 20px; }
+    h1 { font-size: 20px; margin: 4px 0 18px; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; }
+    .kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px 16px; }
+    .kpi .value { font-size: 26px; font-weight: 700; }
+    .kpi .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 20px; }
+    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+    .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px; }
+    .panel h2 { margin: 0 0 12px; font-size: 14px; color: var(--muted);
+      text-transform: uppercase; letter-spacing: .05em; }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    th { text-align: left; color: var(--muted); font-weight: 600; font-size: 12px;
+      text-transform: uppercase; letter-spacing: .04em; padding: 8px 10px;
+      border-bottom: 1px solid var(--border); }
+    td { padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    tr:hover td { background: var(--panel-2); }
+    .badge { display: inline-block; padding: 2px 9px; border-radius: 999px;
+      font-size: 11.5px; font-weight: 600; border: 1px solid transparent; }
+    .b-pending { background: #1e3a8a33; color: #93c5fd; border-color: #1e3a8a; }
+    .b-processing { background: #4c1d9533; color: #c4b5fd; border-color: #4c1d95; }
+    .b-sent { background: #14532d33; color: #86efac; border-color: #14532d; }
+    .b-ignored { background: #37415133; color: #9ca3af; border-color: #374151; }
+    .b-failed { background: #7f1d1d33; color: #fca5a5; border-color: #7f1d1d; }
+    .b-critical { background: #7f1d1d33; color: #fca5a5; border-color: #7f1d1d; }
+    .b-high { background: #7c2d1233; color: #fdba74; border-color: #7c2d12; }
+    .b-info { background: #164e6333; color: #7dd3fc; border-color: #164e63; }
+    .b-low { background: #37415133; color: #9ca3af; border-color: #374151; }
+    .bars { display: flex; align-items: flex-end; gap: 6px; height: 120px; }
+    .bars .bar { flex: 1; background: linear-gradient(180deg, var(--accent), #0ea5e9aa);
+      border-radius: 4px 4px 0 0; min-height: 2px; position: relative; }
+    .bars .bar:hover::after { content: attr(data-tip); position: absolute; bottom: 100%;
+      left: 50%; transform: translateX(-50%); background: var(--panel-2); color: var(--text);
+      padding: 2px 8px; border-radius: 6px; font-size: 12px; white-space: nowrap; }
+    .bars .bar-label { text-align: center; font-size: 10.5px; color: var(--muted); }
+    .dist-row { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+    .dist-row .name { width: 150px; color: var(--muted); font-size: 13px; }
+    .dist-row .bar-track { flex: 1; height: 10px; background: var(--panel-2); border-radius: 999px; }
+    .dist-row .bar-fill { height: 100%; background: var(--accent); border-radius: 999px; }
+    .dist-row .count { width: 40px; text-align: right; font-family: var(--mono); font-size: 13px; }
+    .muted { color: var(--muted); }
+    .mono { font-family: var(--mono); font-size: 12.5px; }
+    pre.message { background: var(--panel-2); padding: 14px; border-radius: 10px;
+      overflow-x: auto; font-size: 13px; line-height: 1.55; white-space: pre-wrap; }
+    .toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; align-items: center; }
+    .toolbar select, .toolbar input { background: var(--panel-2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font: inherit; }
+    .toolbar button { background: var(--accent); color: var(--bg); border: 0; border-radius: 8px;
+      padding: 8px 16px; font-weight: 600; cursor: pointer; }
+    .pager { display: flex; gap: 8px; align-items: center; margin-top: 14px; justify-content: flex-end; }
+    .pager a, .pager span { padding: 5px 12px; border-radius: 8px; background: var(--panel-2);
+      color: var(--text); font-size: 13px; }
+    .pager span.current { background: var(--accent); color: var(--bg); font-weight: 700; }
+    .pager span.disabled { color: var(--muted); }
+    .empty { color: var(--muted); padding: 24px; text-align: center; }
+  </style>
+</head>
+<body>
+<header>
+  <span class="brand">OMNIA<small>monitor</small></span>
+  <nav>
+    <a href="/dashboard" class="{{ 'active' if active == 'overview' else '' }}">Visão geral</a>
+    <a href="/dashboard/events" class="{{ 'active' if active == 'events' else '' }}">Eventos</a>
+  </nav>
+  <span class="spacer"></span>
+  <span class="env">v{{ app_version }} · <a href="/metrics">metrics</a> · <a href="/health/ready">health</a></span>
+</header>
+<main>
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>
