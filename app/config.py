@@ -39,6 +39,11 @@ class Settings(BaseSettings):
     worker_retry_base_seconds: float = Field(default=2.0, gt=0, le=300)
     dedup_retention_days: int = Field(default=90, ge=30, le=3650)
 
+    # When set, the worker also serves /health, /health/ready and /metrics over
+    # HTTP so the process can be scraped and health-checked like the API.
+    worker_http_host: str = "0.0.0.0"
+    worker_http_port: int | None = Field(default=None, ge=1, le=65535)
+
     @field_validator("github_webhook_secret", "telegram_bot_token")
     @classmethod
     def validate_secret(cls, value: SecretStr | None) -> SecretStr | None:
@@ -67,6 +72,13 @@ class Settings(BaseSettings):
     @field_validator("telegram_message_thread_id", mode="before")
     @classmethod
     def parse_optional_thread_id(cls, value: object) -> object:
+        if value is None or value == "":
+            return None
+        return value
+
+    @field_validator("worker_http_port", mode="before")
+    @classmethod
+    def parse_optional_port(cls, value: object) -> object:
         if value is None or value == "":
             return None
         return value

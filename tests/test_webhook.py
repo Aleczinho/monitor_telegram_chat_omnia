@@ -153,3 +153,43 @@ def test_health_endpoints_do_not_require_telegram_reachability(client):
         "status": "ready",
         "dependencies": {"sqlite": "ok"},
     }
+
+
+def test_metrics_endpoint_exposes_queue_and_counters(client, pull_request_payload):
+    body = json_body(pull_request_payload)
+    client.post(
+        "/webhooks/github",
+        content=body,
+        headers=signed_headers(body, "pull_request", DELIVERY_ID),
+    )
+
+    response = client.get("/metrics")
+
+    assert response.status_code == 200
+    assert "text/plain" in response.headers["content-type"]
+    assert "# TYPE queue_events gauge" in response.text
+    assert 'queue_events{status="pending"} 1' in response.text
+    assert "webhook_accepted_total" in response.text
+
+
+def test_security_headers_and_request_id_are_applied(client):
+    response = client.get("/health")
+
+    assert response.headers["X-Content-Type-Options"] == "nosniff"
+    assert response.headers["X-Frame-Options"] == "DENY"
+    assert "X-Request-Id" in response.headers
+    assert response.headers["X-Request-Id"]
+
+
+def test_request_id_from_gateway_is_propagated(client):
+    response = client.get("/health", headers={"X-Request-Id": "gateway-abc"})
+    assert response.headers["X-Request-Id"] == "gateway-abc"
+
+
+def test_csp_applies_to_api_but_not_to_html_docs(client):
+    api_response = client.get("/health")
+    assert api_response.headers.get("Content-Security-Policy") == "default-src 'none'"
+
+    docs_response = client.get("/docs")
+    assert docs_response.status_code == 200
+    assert "Content-Security-Policy" not in docs_response.headers

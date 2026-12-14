@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - develop
     paths:
       - app/**
       - pyproject.toml
@@ -43,7 +44,8 @@ jobs:
         with:
           images: ghcr.io/aleczinho/monitor_telegram_chat_omnia
           tags: |
-            type=raw,value=latest
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=develop,enable=${{ github.ref == 'refs/heads/develop' }}
             type=sha,prefix=sha-
 
       - name: Build and publish image

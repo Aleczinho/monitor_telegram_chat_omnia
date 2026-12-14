@@ -4,6 +4,8 @@ Serviço independente que recebe webhooks do GitHub e envia notificações de Pu
 
 O webhook é validado e gravado em uma fila persistente SQLite antes de a API responder. Um worker separado processa a fila e pode tentar novamente envios que falhem temporariamente. O projeto não depende do código-fonte do Chat Mia.
 
+> Planejamento e situação atual das funcionalidades: veja [`docs/AUDIT.md`](docs/AUDIT.md) (auditoria da Task 01 do roadmap).
+
 ## Arquitetura
 
 ```text
@@ -40,8 +42,15 @@ As dependências e limites de versão estão em `pyproject.toml`.
 - `issue_comment`: somente comentários criados (`action=created`) em uma Issue que tenha o campo `pull_request`.
 - `workflow_run`: `requested`, `in_progress` e `completed`, incluindo conclusões como `success`, `failure`, `cancelled`, `neutral`, `skipped`, `timed_out` e `action_required`.
 - Tipos de evento e ações não suportados são registrados como `ignored`; não geram mensagem.
+- `dependabot`: pull requests abertas pelo [Dependabot](https://dependabot.com) são reconhecidas
+  pelo usuário bots ou rótulo *dependencies*. A mensagem destaca o pacote, as versões
+  anterior → nova, o tipo de atualização (`major`/`minor`/`patch`) e, se for correção de
+  segurança, a severidade é `critical`. As principais URLs continuam sendo validadas para
+  `https://github.com` antes de virarem links.
 
 Campos externos são escapados antes de compor HTML. Links só são emitidos para `https://github.com`. O texto dos comentários é limitado; o banco guarda o texto da notificação até o envio.
+
+Cada notificação recebe uma **severidade** (`low`, `info`, `high`, `critical`) e **botões inline** opcionais ("Abrir PR", "Ver repositório", "Ver execução"), persistidos junto ao evento. Severidade: PR fechada sem merge e revisão com `changes_requested` são `high`; workflow `failure`/`timed_out` é `critical`; demais são `info`/`low`.
 
 ## Requisitos
 
@@ -94,6 +103,7 @@ Copie `.env.example` para `.env` e preencha os valores:
 | `WORKER_MAX_ATTEMPTS` | Não | Tentativas máximas de envio. |
 | `WORKER_RETRY_BASE_SECONDS` | Não | Base do backoff exponencial. |
 | `DEDUP_RETENTION_DAYS` | Não | Retenção de entregas concluídas/ignoradas; padrão 90 dias. |
+| `WORKER_HTTP_HOST` / `WORKER_HTTP_PORT` | Não | Habilita um servidor HTTP de observabilidade no worker (`/health`, `/health/ready`, `/metrics`). Vazio desabilita. |
 
 As configurações obrigatórias são validadas na inicialização do processo correspondente: a API exige `GITHUB_WEBHOOK_SECRET`; o worker exige `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID`. Valores secretos são mascarados pelo tipo `SecretStr`. No Compose, cada serviço recebe apenas os segredos de que precisa. Nunca versione `.env`.
 
@@ -174,9 +184,26 @@ O nome do nó `compute01` deve corresponder exatamente a um nó do Swarm, e a po
 - `POST /webhooks/github`: valida assinatura, allowlist, formato e delivery ID; persiste o evento e responde `202`.
 - `GET /health`: liveness simples.
 - `GET /health/ready`: confirma que o SQLite está acessível.
+- `GET /metrics`: métricas em formato Prometheus (contadores de webhooks/entregas e gauges da fila).
 - `GET /`: nome e versão do serviço.
 
-Não há endpoints administrativos.
+O worker, quando `WORKER_HTTP_PORT` está definido, expõe `/health`, `/health/ready` e `/metrics` em porta própria (padrão do Compose: `8068`). Não há endpoints administrativos.
+
+## Observabilidade
+
+- Logs em JSON no stdout, com `request_id` por requisição (aceita `X-Request-Id` de um gateway) e tempo de resposta.
+- `/metrics` (API e worker) expõe:
+  - `webhook_accepted_total{event_type,status}`, `webhook_duplicated_total`, `webhook_errored_total`;
+  - `telegram_delivery_sent_total{severity}`, `telegram_delivery_failed_total{status,error}`;
+  - `queue_events{status}` e `queue_oldest_pending_age_seconds` (idade do item mais antigo ainda pendente — bom alerta de fila travada).
+- Respostas incluem cabeçalhos de segurança (`X-Content-Type-Options`, `X-Frame-Options`, `Content-Security-Policy`, `Referrer-Policy`).
+
+## Qualidade e CI
+
+- `python -m pytest`, `python -m ruff check .` e `python -m ruff format --check .` são os portões.
+- O workflow `.github/workflows/ci.yml` roda lint, format, testes (Python 3.12 e 3.13) e um build de imagem em `main`/`develop` e em pull requests.
+- Opcional: `pre-commit install` para rodar Ruff e checagens básicas antes de cada commit (`.pre-commit-config.yaml`).
+- A publicação de imagem (`.github/workflows/publish-container.yml`) gera a tag `latest` a partir de `main` e a tag `develop` a partir de `develop`.
 
 ## Entrega, retries e limitações
 

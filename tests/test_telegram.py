@@ -28,6 +28,45 @@ async def test_send_message_uses_html_chat_and_optional_thread(settings):
 
 
 @pytest.mark.asyncio
+async def test_inline_buttons_are_sent_as_reply_markup(settings):
+    captured = {}
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        captured["payload"] = json.loads(request.content)
+        return httpx.Response(200, json={"ok": True, "result": {"message_id": 1}})
+
+    buttons = [
+        {"text": "Abrir PR", "url": "https://github.com/owner/repo/pull/1"},
+        {"text": "Ver repositório", "url": "https://github.com/owner/repo"},
+    ]
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        telegram = TelegramClient(settings, client)
+        await telegram.send_message("<b>test</b>", buttons)
+
+    markup = captured["payload"]["reply_markup"]["inline_keyboard"]
+    assert markup[0][0]["text"] == "Abrir PR"
+    assert markup[0][0]["url"] == "https://github.com/owner/repo/pull/1"
+
+
+@pytest.mark.asyncio
+async def test_non_github_buttons_are_dropped(settings):
+    captured = {}
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        captured["payload"] = json.loads(request.content)
+        return httpx.Response(200, json={"ok": True, "result": {"message_id": 1}})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        telegram = TelegramClient(settings, client)
+        await telegram.send_message(
+            "test",
+            [{"text": "evil", "url": "https://evil.example/x"}],
+        )
+
+    assert "reply_markup" not in captured["payload"]
+
+
+@pytest.mark.asyncio
 async def test_rate_limit_retry_after_is_reported(settings):
     async def handler(_: httpx.Request) -> httpx.Response:
         return httpx.Response(

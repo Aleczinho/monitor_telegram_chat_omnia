@@ -9,3 +9,4 @@ __pycache__/
 *.sqlite3-shm
 *.sqlite3-wal
 *.egg-info/
+.vscode/settings.json

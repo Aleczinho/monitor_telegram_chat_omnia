@@ -150,3 +150,84 @@ async def test_sent_rows_are_removed_only_after_dedup_retention(tmp_path):
 
     assert removed == 1
     assert await queue.counts() == {}
+
+
+@pytest.mark.asyncio
+async def test_severity_and_buttons_are_persisted_with_the_event(tmp_path):
+    queue = QueueStore(tmp_path / "events.sqlite3")
+    await queue.initialize()
+    buttons = [
+        {"text": "Abrir PR", "url": "https://github.com/healthdevio/projeto-itia-dois/pull/7"}
+    ]
+
+    await queue.enqueue(
+        "delivery-meta",
+        body_digest("meta-payload"),
+        "pull_request",
+        "<b>PR</b>",
+        "high",
+        buttons,
+    )
+
+    item = await queue.claim_next(lease_seconds=60)
+
+    assert item is not None
+    assert item.severity == "high"
+    assert item.buttons == buttons
+
+
+@pytest.mark.asyncio
+async def test_buttons_default_to_empty_and_missing_columns_are_migrated(tmp_path):
+    database_path = tmp_path / "legacy.sqlite3"
+    queue = QueueStore(database_path)
+    await queue.initialize()
+
+    # Simulate a database created before the severity/buttons columns existed.
+    async with aiosqlite.connect(database_path) as connection:
+        await connection.execute("ALTER TABLE webhook_events DROP COLUMN severity")
+        await connection.execute("ALTER TABLE webhook_events DROP COLUMN buttons")
+        await connection.commit()
+
+    await queue.initialize()
+
+    await queue.enqueue(
+        "delivery-legacy",
+        body_digest("legacy-payload"),
+        "pull_request",
+        "<b>PR</b>",
+    )
+    item = await queue.claim_next(lease_seconds=60)
+
+    assert item is not None
+    assert item.severity == "info"
+    assert item.buttons == []
+
+
+@pytest.mark.asyncio
+async def test_oldest_pending_age_is_zero_when_queue_is_empty(tmp_path):
+    queue = QueueStore(tmp_path / "events.sqlite3")
+    await queue.initialize()
+
+    assert await queue.oldest_pending_age_seconds() == 0.0
+
+
+@pytest.mark.asyncio
+async def test_oldest_pending_age_reflects_the_oldest_open_event(tmp_path):
+    queue = QueueStore(tmp_path / "events.sqlite3")
+    await queue.initialize()
+    await queue.enqueue(
+        "delivery-age",
+        body_digest("age-payload"),
+        "pull_request",
+        "<b>PR</b>",
+    )
+    async with aiosqlite.connect(queue.path) as connection:
+        await connection.execute(
+            "UPDATE webhook_events SET received_at = ? WHERE delivery_id = ?",
+            (time.time() - 120, "delivery-age"),
+        )
+        await connection.commit()
+
+    age = await queue.oldest_pending_age_seconds()
+
+    assert 119 <= age <= 121

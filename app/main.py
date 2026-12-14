@@ -5,12 +5,14 @@ from contextlib import asynccontextmanager
 
 import aiosqlite
 from fastapi import FastAPI
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 
 from app import __version__
 from app.api.routes.webhook import router as webhook_router
 from app.config import Settings
 from app.logging_config import configure_logging
+from app.middleware import RequestContextMiddleware, SecurityHeadersMiddleware
+from app.observability import render_metrics
 from app.queue_store import QueueStore
 
 logger = logging.getLogger(__name__)
@@ -39,6 +41,8 @@ def create_app(
         version=__version__,
         lifespan=lifespan,
     )
+    application.add_middleware(SecurityHeadersMiddleware)
+    application.add_middleware(RequestContextMiddleware)
     application.include_router(webhook_router)
 
     @application.get("/")
@@ -66,6 +70,19 @@ def create_app(
         return JSONResponse(
             status_code=200,
             content={"status": "ready", "dependencies": {"sqlite": "ok"}},
+        )
+
+    @application.get("/metrics", response_class=PlainTextResponse)
+    async def prometheus_metrics() -> PlainTextResponse:
+        event_queue: QueueStore = application.state.queue
+        try:
+            body = await render_metrics(event_queue)
+        except (aiosqlite.Error, OSError, sqlite3.Error) as exc:
+            logger.error("metrics_render_failed", extra={"error_type": type(exc).__name__})
+            return PlainTextResponse("", status_code=503)
+        return PlainTextResponse(
+            body,
+            headers={"Content-Type": "text/plain; version=0.0.4; charset=utf-8"},
         )
 
     return application

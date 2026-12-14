@@ -28,7 +28,11 @@ class TelegramClient:
         self._client = client or httpx.AsyncClient(timeout=httpx.Timeout(10.0))
         self._owns_client = client is None
 
-    async def send_message(self, message_html: str) -> None:
+    async def send_message(
+        self,
+        message_html: str,
+        buttons: list[dict[str, str]] | None = None,
+    ) -> None:
         token = self._token.get_secret_value()
         url = f"https://api.telegram.org/bot{token}/sendMessage"
         payload: dict[str, object] = {
@@ -39,6 +43,9 @@ class TelegramClient:
         }
         if self._settings.telegram_message_thread_id is not None:
             payload["message_thread_id"] = self._settings.telegram_message_thread_id
+        reply_markup = self._build_reply_markup(buttons)
+        if reply_markup is not None:
+            payload["reply_markup"] = reply_markup
 
         try:
             response = await self._client.post(url, json=payload)
@@ -86,6 +93,21 @@ class TelegramClient:
             retryable = isinstance(error_code, int) and error_code >= 500
             code = f"telegram_api_error_{error_code}" if error_code else "telegram_api_error"
             raise TelegramError(code, retryable=retryable)
+
+    @staticmethod
+    def _build_reply_markup(buttons: list[dict[str, str]] | None) -> dict[str, object] | None:
+        if not buttons:
+            return None
+        rows: list[list[dict[str, str]]] = []
+        for button in buttons:
+            text = str(button.get("text", "")).strip()
+            url = str(button.get("url", "")).strip()
+            if not text or not url.startswith("https://github.com/"):
+                continue
+            rows.append([{"text": text[:64], "url": url}])
+        if not rows:
+            return None
+        return {"inline_keyboard": rows}
 
     @staticmethod
     def _retry_after(

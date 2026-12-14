@@ -10,9 +10,15 @@ class FakeTelegram:
     def __init__(self, error: TelegramError | None = None) -> None:
         self.error = error
         self.messages: list[str] = []
+        self.buttons: list[list[dict[str, str]]] = []
 
-    async def send_message(self, message_html: str) -> None:
+    async def send_message(
+        self,
+        message_html: str,
+        buttons: list[dict[str, str]] | None = None,
+    ) -> None:
         self.messages.append(message_html)
+        self.buttons.append(buttons or [])
         if self.error is not None:
             raise self.error
 

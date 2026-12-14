@@ -1,8 +1,9 @@
 import asyncio
+import json
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
@@ -17,6 +18,8 @@ class QueueItem:
     event_type: str
     message_html: str
     attempts: int
+    severity: str = "info"
+    buttons: list[dict[str, str]] = field(default_factory=list)
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,6 +48,7 @@ class QueueStore:
         async with self._connection() as connection:
             await connection.execute("PRAGMA journal_mode = WAL")
             await connection.execute("PRAGMA foreign_keys = ON")
+            await connection.execute("PRAGMA user_version = 1")
             await connection.executescript(
                 """
                 CREATE TABLE IF NOT EXISTS webhook_events (
@@ -55,6 +59,8 @@ class QueueStore:
                         status IN ('pending', 'processing', 'sent', 'ignored', 'failed')
                     ),
                     message_html TEXT,
+                    severity TEXT NOT NULL DEFAULT 'info',
+                    buttons TEXT NOT NULL DEFAULT '[]',
                     received_at REAL NOT NULL,
                     available_at REAL NOT NULL,
                     attempts INTEGER NOT NULL DEFAULT 0,
@@ -64,9 +70,26 @@ class QueueStore:
                 );
                 CREATE INDEX IF NOT EXISTS idx_webhook_events_ready
                     ON webhook_events(status, available_at, lease_until, received_at);
+                CREATE INDEX IF NOT EXISTS idx_webhook_events_type
+                    ON webhook_events(event_type, received_at);
                 """
             )
+            await self._migrate(connection)
             await connection.commit()
+
+    @staticmethod
+    async def _migrate(connection: aiosqlite.Connection) -> None:
+        """Add columns introduced after the initial schema (idempotent)."""
+        async with connection.execute("PRAGMA table_info(webhook_events)") as cursor:
+            existing = {row["name"] for row in await cursor.fetchall()}
+        if "severity" not in existing:
+            await connection.execute(
+                "ALTER TABLE webhook_events ADD COLUMN severity TEXT NOT NULL DEFAULT 'info'"
+            )
+        if "buttons" not in existing:
+            await connection.execute(
+                "ALTER TABLE webhook_events ADD COLUMN buttons TEXT NOT NULL DEFAULT '[]'"
+            )
 
     async def check_ready(self) -> None:
         async with self._connection() as connection:
@@ -79,18 +102,31 @@ class QueueStore:
         body_digest: str,
         event_type: str,
         message_html: str | None,
+        severity: str = "info",
+        buttons: list[dict[str, str]] | None = None,
     ) -> EnqueueResult:
         now = time.time()
         status: QueueStatus = "pending" if message_html is not None else "ignored"
+        buttons_json = json.dumps(buttons or [], separators=(",", ":"))
         async with self._connection() as connection:
             cursor = await connection.execute(
                 """
                 INSERT OR IGNORE INTO webhook_events (
                     delivery_id, body_digest, event_type, status, message_html,
-                    received_at, available_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                    severity, buttons, received_at, available_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (delivery_id, body_digest, event_type, status, message_html, now, now),
+                (
+                    delivery_id,
+                    body_digest,
+                    event_type,
+                    status,
+                    message_html,
+                    severity,
+                    buttons_json,
+                    now,
+                    now,
+                ),
             )
             await connection.commit()
             return EnqueueResult(inserted=cursor.rowcount == 1, status=status)
@@ -101,7 +137,7 @@ class QueueStore:
             await connection.execute("BEGIN IMMEDIATE")
             async with connection.execute(
                 """
-                SELECT delivery_id, event_type, message_html, attempts
+                SELECT delivery_id, event_type, message_html, attempts, severity, buttons
                 FROM webhook_events
                 WHERE (status = 'pending' AND available_at <= ?)
                    OR (status = 'processing' AND lease_until <= ?)
@@ -132,7 +168,25 @@ class QueueStore:
                 event_type=row["event_type"],
                 message_html=row["message_html"],
                 attempts=row["attempts"] + 1,
+                severity=row["severity"] or "info",
+                buttons=self._parse_buttons(row["buttons"]),
             )
+
+    @staticmethod
+    def _parse_buttons(raw: str | None) -> list[dict[str, str]]:
+        if not raw:
+            return []
+        try:
+            parsed = json.loads(raw)
+        except (TypeError, ValueError):
+            return []
+        if not isinstance(parsed, list):
+            return []
+        return [
+            {"text": str(item["text"]), "url": str(item["url"])}
+            for item in parsed
+            if isinstance(item, dict) and "text" in item and "url" in item
+        ]
 
     async def mark_sent(self, delivery_id: str) -> None:
         async with self._connection() as connection:
@@ -192,3 +246,19 @@ class QueueStore:
             ) as cursor:
                 rows = await cursor.fetchall()
         return {row["status"]: row["count"] for row in rows}
+
+    async def oldest_pending_age_seconds(self, now: float | None = None) -> float:
+        """Age of the oldest still-actionable (pending/processing) event."""
+        current = time.time() if now is None else now
+        async with self._connection() as connection:
+            async with connection.execute(
+                """
+                SELECT MIN(received_at) AS oldest
+                FROM webhook_events
+                WHERE status IN ('pending', 'processing')
+                """
+            ) as cursor:
+                row = await cursor.fetchone()
+        if row is None or row["oldest"] is None:
+            return 0.0
+        return max(0.0, current - row["oldest"])

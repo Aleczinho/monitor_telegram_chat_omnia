@@ -8,7 +8,8 @@ import aiosqlite
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import ValidationError
 
-from app.handlers import format_event
+from app.handlers import build_notification
+from app.metrics import metrics
 from app.models import GitHubPayload
 from app.queue_store import QueueStore
 from app.security import normalize_delivery_id, verify_github_signature
@@ -78,15 +79,25 @@ async def receive_github_webhook(request: Request) -> dict[str, str]:
         )
         raise HTTPException(status_code=403, detail="Repository is not allowed")
 
-    message = format_event(event_type, payload)
+    notification = build_notification(event_type, payload)
+    message = notification.text if notification is not None else None
+    severity = notification.severity if notification is not None else "info"
+    buttons = (
+        [b.model_dump(mode="json") for b in notification.buttons]
+        if notification is not None
+        else None
+    )
     try:
         result = await queue.enqueue(
             delivery_id,
             hashlib.sha256(body).hexdigest(),
             event_type,
             message,
+            severity,
+            buttons,
         )
     except (aiosqlite.Error, OSError, sqlite3.Error) as exc:
+        metrics.inc("webhook_errored_total", error=type(exc).__name__)
         logger.error(
             "webhook_queue_unavailable",
             extra={
@@ -98,6 +109,7 @@ async def receive_github_webhook(request: Request) -> dict[str, str]:
         raise HTTPException(status_code=503, detail="Event queue unavailable") from exc
 
     if not result.inserted:
+        metrics.inc("webhook_duplicated_total")
         logger.info(
             "webhook_duplicate",
             extra={
@@ -108,6 +120,7 @@ async def receive_github_webhook(request: Request) -> dict[str, str]:
         )
         return {"status": "duplicate", "delivery_id": delivery_id}
 
+    metrics.inc("webhook_accepted_total", event_type=event_type, status=result.status)
     logger.info(
         "webhook_accepted",
         extra={
