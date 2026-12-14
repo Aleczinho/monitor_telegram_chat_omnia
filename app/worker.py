@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse, PlainTextResponse
 
 from app.config import Settings
+from app.handlers.commands import handle_command
 from app.logging_config import configure_logging
 from app.metrics import metrics
 from app.middleware import RequestContextMiddleware, SecurityHeadersMiddleware
@@ -74,9 +75,35 @@ class TelegramWorker:
     async def run_forever(self, stop_event: asyncio.Event | None = None) -> None:
         stop = stop_event or asyncio.Event()
         next_cleanup = time.monotonic() + 86400
+        update_offset: int | None = None
         while not stop.is_set():
             processed = await self.run_once()
+
+            # Poll Telegram commands (only when idle to avoid blocking the queue)
             if not processed:
+                try:
+                    updates = await self.telegram.get_updates(offset=update_offset)
+                    for update in updates:
+                        update_id = update.get("update_id")
+                        if isinstance(update_id, int):
+                            update_offset = update_id + 1
+                        message = update.get("message")
+                        if not isinstance(message, dict):
+                            continue
+                        text = message.get("text")
+                        chat = message.get("chat")
+                        if not isinstance(text, str) or not isinstance(chat, dict):
+                            continue
+                        chat_id = chat.get("id")
+                        if chat_id != self._chat_id_int:
+                            continue
+                        reply = await handle_command(text, self.queue)
+                        if reply:
+                            await self.telegram.send_message(reply)
+                except Exception as exc:  # noqa: BLE001 — commands never break delivery
+                    logger.warning(
+                        "telegram_command_error", extra={"error_type": type(exc).__name__}
+                    )
                 try:
                     await asyncio.wait_for(
                         stop.wait(),
@@ -87,6 +114,13 @@ class TelegramWorker:
             if time.monotonic() >= next_cleanup:
                 await self.queue.purge_old_completed()
                 next_cleanup = time.monotonic() + 86400
+
+    @property
+    def _chat_id_int(self) -> int | None:
+        try:
+            return int(self.settings.telegram_chat_id or "")
+        except ValueError:
+            return None
 
     def _retry_delay(self, item: QueueItem, error: TelegramError) -> float:
         if error.retry_after is not None:

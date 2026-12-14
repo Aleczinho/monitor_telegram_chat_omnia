@@ -129,6 +129,26 @@ class TelegramClient:
             return None
         return seconds if seconds > 0 else None
 
+    async def get_updates(self, offset: int | None = None) -> list[dict[str, object]]:
+        """Poll Telegram for new messages (commands). Returns list of updates."""
+        token = self._token.get_secret_value()
+        url = f"https://api.telegram.org/bot{token}/getUpdates"
+        params: dict[str, object] = {"timeout": 25, "allowed_updates": ["message"]}
+        if offset is not None:
+            params["offset"] = offset
+        try:
+            response = await self._client.get(url, params=params)
+        except httpx.TransportError:
+            return []
+        if response.status_code != 200:
+            return []
+        try:
+            body = response.json()
+        except ValueError:
+            return []
+        result = body.get("result") if isinstance(body, dict) else None
+        return result if isinstance(result, list) else []
+
     async def close(self) -> None:
         if self._owns_client:
             await self._client.aclose()
