@@ -2,10 +2,12 @@ import logging
 import sqlite3
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import aiosqlite
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse, PlainTextResponse
+from fastapi.staticfiles import StaticFiles
 
 from app import __version__
 from app.api.routes.webhook import router as webhook_router
@@ -46,6 +48,11 @@ def create_app(
     application.add_middleware(SecurityHeadersMiddleware)
     application.add_middleware(RequestContextMiddleware)
     application.include_router(webhook_router)
+    application.mount(
+        "/dashboard/assets",
+        StaticFiles(directory=Path(__file__).parent / "static" / "dashboard"),
+        name="dashboard-assets",
+    )
     application.include_router(dashboard_router)
     application.include_router(dashboard_api_router)
 

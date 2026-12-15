@@ -2,7 +2,27 @@
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime
+
+from app.handlers.dependabot import classify_update
+
+_BUMP = re.compile(
+    r"^(?:chore\(deps(?:-dev)?\):\s*)?bumps?\s+(\S+)\s+from\s+"
+    r"(v?\d[\w.-]*)\s+to\s+(v?\d[\w.-]*)(?:\s|$)",
+    re.IGNORECASE,
+)
+
+
+def dependency_update(title: str | None) -> tuple[str, str, str, str] | None:
+    """Recognize version changes without inferring authorship or vulnerability."""
+    match = _BUMP.match((title or "")[:300])
+    if not match:
+        return None
+    package, before, after = match.groups()
+    kind = classify_update(before.lstrip("vV"), after.lstrip("vV"), None)
+    return package, before, after, kind
+
 
 EVENT_LABELS = {
     "pull_request": "Pull Request",
