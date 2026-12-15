@@ -60,7 +60,9 @@ class Settings(BaseSettings):
     worker_http_host: str = "0.0.0.0"
     worker_http_port: int | None = Field(default=None, ge=1, le=65535)
 
-    @field_validator("github_webhook_secret", "telegram_bot_token", "dashboard_password", "ai_api_key")
+    @field_validator(
+        "github_webhook_secret", "telegram_bot_token", "dashboard_password", "ai_api_key"
+    )
     @classmethod
     def validate_secret(cls, value: SecretStr | None) -> SecretStr | None:
         if value is None or not value.get_secret_value().strip():

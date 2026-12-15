@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-import httpx
-from pydantic import SecretStr
-
 from app.config import Settings
 
 
