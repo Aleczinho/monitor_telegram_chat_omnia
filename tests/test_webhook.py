@@ -131,7 +131,7 @@ def test_oversized_body_is_rejected(app, settings):
 
 
 def test_database_failure_returns_503(client, pull_request_payload, monkeypatch):
-    async def fail_enqueue(*_: object) -> None:
+    async def fail_enqueue(*_args: object, **_kwargs: object) -> None:
         raise sqlite3.OperationalError("database is locked")
 
     monkeypatch.setattr(client.app.state.queue, "enqueue", fail_enqueue)
@@ -153,3 +153,45 @@ def test_health_endpoints_do_not_require_telegram_reachability(client):
         "status": "ready",
         "dependencies": {"sqlite": "ok"},
     }
+
+
+def test_metrics_endpoint_exposes_queue_and_counters(client, pull_request_payload):
+    body = json_body(pull_request_payload)
+    client.post(
+        "/webhooks/github",
+        content=body,
+        headers=signed_headers(body, "pull_request", DELIVERY_ID),
+    )
+
+    response = client.get("/metrics")
+
+    assert response.status_code == 200
+    assert "text/plain" in response.headers["content-type"]
+    assert "# TYPE queue_events gauge" in response.text
+    assert 'queue_events{status="pending"} 1' in response.text
+    assert "webhook_accepted_total" in response.text
+
+
+def test_security_headers_and_request_id_are_applied(client):
+    response = client.get("/health")
+
+    assert response.headers["X-Content-Type-Options"] == "nosniff"
+    assert response.headers["X-Frame-Options"] == "DENY"
+    assert "X-Request-Id" in response.headers
+    assert response.headers["X-Request-Id"]
+
+
+def test_request_id_from_gateway_is_propagated(client):
+    response = client.get("/health", headers={"X-Request-Id": "gateway-abc"})
+    assert response.headers["X-Request-Id"] == "gateway-abc"
+
+
+def test_csp_is_strict_for_api_and_relaxed_for_html(client):
+    api_response = client.get("/health")
+    assert api_response.headers.get("Content-Security-Policy") == "default-src 'none'"
+
+    docs_response = client.get("/docs")
+    assert docs_response.status_code == 200
+    html_csp = docs_response.headers.get("Content-Security-Policy", "")
+    assert "default-src 'self'" in html_csp
+    assert "frame-ancestors 'none'" in html_csp

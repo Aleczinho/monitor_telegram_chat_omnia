@@ -1,0 +1,65 @@
+{% extends "dashboard/base.html" %}
+{% from "dashboard/ui.html" import icon, badge %}
+{% block title %}Visão geral{% endblock %}
+
+{% macro distribution(data,field) %}
+  {% for key,count in data.items() %}
+    <a class="distribution" href="/dashboard/events?{{ field }}={{ key|urlencode }}">
+      <span>{{ badge(key) if field == 'severity' else event_label(key) }}</span>
+      <span class="track"><i class="{{ key if field == 'severity' else '' }}" style="width:{{ count / (data.values()|sum) * 100 }}%"></i></span>
+      <strong>{{ count }}</strong>
+    </a>
+  {% else %}<p>Sem eventos registrados.</p>{% endfor %}
+{% endmacro %}
+
+{% block content %}
+<div class="heading">
+  <h1>Visão geral</h1>
+  <a class="btn liquid" href="/dashboard/events">{{ icon('events') }} Explorar eventos {{ icon('arrow') }}</a>
+</div>
+<section class="glass metrics" aria-label="Indicadores">
+  <div class="ribbon" aria-hidden="true"></div>
+  {% for glyph,label,value,url in [
+    ('repo','Repositórios com eventos',kpis.repositories,'/dashboard/repositories'),
+    ('clock','Hoje · UTC',kpis.events_today,'#atividade'),
+    ('events','Histórico',kpis.total_events,'/dashboard/events'),
+    ('alert','Alertas',kpis.alerts,'#severidade'),
+  ] %}
+    <a href="{{ url }}" {% if glyph == 'alert' %}title="Severidade alta ou crítica"{% endif %}
+       class="{{ 'critical' if value and glyph == 'alert' else '' }}">
+      <span>{{ icon(glyph) }}{{ label }}</span><strong data-metric="{{ glyph }}">{{ value }}</strong>
+    </a>
+  {% endfor %}
+</section>
+{% if not kpis.total_events %}<p>Nenhum evento recebido ainda.</p>{% endif %}
+<div class="layout">
+  <section id="atividade" class="glass panel wide shine">
+    <div class="line"><h2>{{ icon('chart') }}Atividade diária</h2>
+      <div class="period" hidden role="group" aria-label="Período">
+        <button aria-pressed="false" data-days="7">7 dias</button>
+        <button aria-pressed="true" data-days="14">14 dias</button>
+      </div>
+    </div>
+    <p class="chart-summary" aria-live="polite"><b id="volume">{{ daily|sum(attribute='count') }}</b> eventos nos últimos <span id="days">14</span> dias · UTC</p>
+    <div class="graph" role="group" aria-label="Eventos recebidos por dia em UTC">
+      <span class="peak" aria-hidden="true">{{ max_daily }}</span>
+      <span class="zero" aria-hidden="true">0</span>
+      {% for d in daily %}
+        {% set date = d.day[8:] ~ '/' ~ d.day[5:7] %}
+        <button class="sample" data-count="{{ d.count }}" aria-label="{{ d.day }} UTC, {{ d.count }} eventos">
+          <i style="height:{{ d.count / max_daily * 100 }}%"></i>
+          <span class="tip">{{ date }} · {{ d.count }}</span>
+          <span class="date">{{ date }}</span>
+        </button>
+      {% endfor %}
+    </div>
+  </section>
+  <section class="glass panel">
+    <h2>Tipos de evento</h2>
+    {{ distribution(event_types,'event_type') }}
+    <h2 id="severidade">Severidade</h2>
+    <p>Alertas incluem eventos de severidade alta ou crítica.</p>
+    {{ distribution(severities,'severity') }}
+  </section>
+</div>
+{% endblock %}

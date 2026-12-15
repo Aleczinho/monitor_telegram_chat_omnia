@@ -1,0 +1,35 @@
+{% extends "dashboard/base.html" %}
+{% from "dashboard/ui.html" import icon, badge, empty, pagination %}
+{% block title %}Notificações{% endblock %}
+{% block content %}
+<div class="heading"><h1>Notificações</h1><span>{{ icon('send') }} Telegram</span></div>
+<nav class="glass frost delivery-filters" aria-label="Filtrar notificações por envio">
+  {% for key,label in [('', 'Todas'),('pending','Pendentes'),('processing','Em processamento'),('sent','Enviadas'),('failed','Falhas')] %}
+    <a class="btn {{ key }}" href="/dashboard/notifications{% if key %}?status={{ key }}{% endif %}"
+       {% if (selected or '') == key %}aria-current="page"{% endif %}>
+      {{ label }} <strong>{{ counts.get(key,0) if key else counts.values()|sum }}</strong>
+    </a>
+  {% endfor %}
+</nav>
+{% if oldest and selected in [none, 'pending', 'processing'] %}
+  <p>Item mais antigo na fila · {{ oldest }}</p>
+{% endif %}
+<section class="glass panel deliveries" aria-label="Mensagens do Telegram">
+  {% for n in notifications %}
+    <article>
+      <div class="line">{{ badge(n.status) }}
+        <span class="time">{{ 'Enviada' if n.sent_at else 'Criada' }} · {{ format_datetime(n.sent_at or n.received_at) }}</span>
+      </div>
+      <div class="message">{{ n.message }}</div>
+      {% if n.last_error %}<p class="error">Último erro · {{ n.last_error }}</p>{% endif %}
+      <div class="line">
+        <span class="meta">Tentativas · {{ n.attempts }}</span>
+        <a href="/dashboard/events/{{ n.delivery_id|urlencode }}">Evento de origem {{ icon('arrow') }}</a>
+      </div>
+    </article>
+  {% else %}
+    {{ empty('Nenhuma notificação neste filtro.' if selected else 'Nenhuma notificação registrada.') }}
+  {% endfor %}
+  {{ pagination('/dashboard/notifications?status=' ~ (selected or ''),page,pages) }}
+</section>
+{% endblock %}

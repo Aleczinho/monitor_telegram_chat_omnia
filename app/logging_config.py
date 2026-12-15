@@ -10,10 +10,15 @@ class JsonFormatter(logging.Formatter):
         "delivery_id",
         "event_type",
         "status",
+        "severity",
         "attempt",
         "attempts",
         "error_type",
         "http_status",
+        "request_id",
+        "method",
+        "path",
+        "duration_ms",
     )
 
     def format(self, record: logging.LogRecord) -> str:

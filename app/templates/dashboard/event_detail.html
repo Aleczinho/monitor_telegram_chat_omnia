@@ -1,0 +1,36 @@
+{% extends "dashboard/base.html" %}
+{% from "dashboard/ui.html" import icon, badge, version %}
+{% block title %}Evento{% endblock %}
+{% block content %}
+<div class="heading">
+  <h1>{{ event_label(event.event_type) if event else 'Evento não encontrado' }}</h1>
+  <a class="btn" href="/dashboard/events">Voltar aos eventos</a>
+</div>
+{% if event %}
+<div class="event-detail">
+  <section class="glass panel">
+    <h2>{{ event.title or 'Detalhes' }}</h2>
+    {% if event.event_type == 'pull_request' %}{{ version(dependency_update(event.title)) }}{% endif %}
+    <dl>
+      <dt>Repositório</dt><dd><code>{{ event.repository or '—' }}</code></dd>
+      <dt>Ação</dt><dd><code>{{ event.action or '—' }}</code></dd>
+      <dt>Severidade</dt><dd>{{ badge(event.severity) }}</dd>
+      <dt>Recebido</dt><dd>{{ format_datetime(event.received_at) }}</dd>
+      <dt>Delivery ID</dt><dd><code>{{ event.delivery_id }}</code></dd>
+    </dl>
+    {% if event.message_html %}
+    <details>
+      <summary>Ver código da mensagem gerada</summary>
+      <pre>{{ event.message_html }}</pre>
+    </details>
+    {% endif %}
+
+    <div class="actions">
+      {% for b in event.buttons %}
+        <a class="btn" href="{{ b.url }}" rel="noopener noreferrer" target="_blank">{{ b.text }} {{ icon('external') }}</a>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endif %}
+{% endblock %}

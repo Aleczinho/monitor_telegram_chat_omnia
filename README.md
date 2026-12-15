@@ -4,6 +4,8 @@ Serviço independente que recebe webhooks do GitHub e envia notificações de Pu
 
 O webhook é validado e gravado em uma fila persistente SQLite antes de a API responder. Um worker separado processa a fila e pode tentar novamente envios que falhem temporariamente. O projeto não depende do código-fonte do Chat Mia.
 
+> Planejamento e situação atual das funcionalidades: veja [`docs/AUDIT.md`](docs/AUDIT.md) (auditoria da Task 01 do roadmap).
+
 ## Arquitetura
 
 ```text
@@ -40,8 +42,15 @@ As dependências e limites de versão estão em `pyproject.toml`.
 - `issue_comment`: somente comentários criados (`action=created`) em uma Issue que tenha o campo `pull_request`.
 - `workflow_run`: `requested`, `in_progress` e `completed`, incluindo conclusões como `success`, `failure`, `cancelled`, `neutral`, `skipped`, `timed_out` e `action_required`.
 - Tipos de evento e ações não suportados são registrados como `ignored`; não geram mensagem.
+- `dependabot`: pull requests abertas pelo [Dependabot](https://dependabot.com) são reconhecidas
+  pelo usuário bots ou rótulo *dependencies*. A mensagem destaca o pacote, as versões
+  anterior → nova, o tipo de atualização (`major`/`minor`/`patch`) e, se for correção de
+  segurança, a severidade é `critical`. As principais URLs continuam sendo validadas para
+  `https://github.com` antes de virarem links.
 
 Campos externos são escapados antes de compor HTML. Links só são emitidos para `https://github.com`. O texto dos comentários é limitado; o banco guarda o texto da notificação até o envio.
+
+Cada notificação recebe uma **severidade** (`low`, `info`, `high`, `critical`) e **botões inline** opcionais ("Abrir PR", "Ver repositório", "Ver execução"), persistidos junto ao evento. Severidade: PR fechada sem merge e revisão com `changes_requested` são `high`; workflow `failure`/`timed_out` é `critical`; demais são `info`/`low`.
 
 ## Requisitos
 
@@ -94,6 +103,10 @@ Copie `.env.example` para `.env` e preencha os valores:
 | `WORKER_MAX_ATTEMPTS` | Não | Tentativas máximas de envio. |
 | `WORKER_RETRY_BASE_SECONDS` | Não | Base do backoff exponencial. |
 | `DEDUP_RETENTION_DAYS` | Não | Retenção de entregas concluídas/ignoradas; padrão 90 dias. |
+| `WORKER_HTTP_HOST` / `WORKER_HTTP_PORT` | Não | Habilita um servidor HTTP de observabilidade no worker (`/health`, `/health/ready`, `/metrics`). Vazio desabilita. |
+| `DASHBOARD_ENABLED` | Não | Liga/desliga o Dashboard Web; padrão `true`. |
+| `DASHBOARD_USERNAME` / `DASHBOARD_PASSWORD` | Não | Credenciais HTTP Basic do dashboard. Vazias = aberto. |
+| `DASHBOARD_PAGE_SIZE` | Não | Itens por página na lista de eventos; padrão 25. |
 
 As configurações obrigatórias são validadas na inicialização do processo correspondente: a API exige `GITHUB_WEBHOOK_SECRET`; o worker exige `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID`. Valores secretos são mascarados pelo tipo `SecretStr`. No Compose, cada serviço recebe apenas os segredos de que precisa. Nunca versione `.env`.
 
@@ -149,17 +162,26 @@ Não use `docker compose down -v` se quiser preservar a fila e o histórico de d
 
 ### Docker Swarm pelo Portainer
 
-O arquivo `docker-stack.yml` é uma Stack Swarm para **Stacks → Add stack → Upload**. Ele define uma réplica da API e do worker, ambos fixados no nó `compute01`, com políticas de reinício e atualização. Os serviços usam a rede overlay externa `projeto-itia-2_omnia_net` já criada pelo Chat Mia, evitando criar outra rede padrão. A API publica a porta `8067` em modo host; restrinja essa porta no firewall para que o acesso externo passe pelo proxy HTTPS.
+O arquivo `docker-stack.yml` é uma Stack Swarm para **Stacks → Add stack → Upload**. Ele foi modelado a partir da Stack do Chat Mia (`apps/docker/pw2c/docker-stack.yml`) e roda no **mesmo servidor/Swarm** daquele projeto: os serviços usam a rede overlay **externa** `projeto-itia-2_omnia_net` já criada pelo Chat Mia, então o webhook pode ser roteado pelo proxy do servidor sem criar uma rede paralela.
 
-A stack usa a imagem pública `ghcr.io/aleczinho/monitor_telegram_chat_omnia:latest`. O workflow `.github/workflows/publish-container.yml` constrói imagens para `linux/amd64` e `linux/arm64` e publica no GHCR quando há mudanças no código na branch `main`.
+Convenções herdadas da Stack de referência:
+
+- `deploy` completo (replicas, placement, `restart_policy`, `update_config`, `rollback_config`) por serviço.
+- Rótulo de versão/imagem por variável (`MONITOR_IMAGE`), para deploy reprodutível em vez de depender só de `:latest`.
+- `stop_grace_period` para drenar envios do worker sem perder itens (o que sobrar volta para a fila via lease).
+- `logging` com `json-file` limitado (rotação de 10 MB × 3) e `resources.limits` de memória.
+
+A API publica a porta `8067` em modo host; restrinja essa porta no firewall para que o acesso externo passe pelo proxy HTTPS. O volume SQLite é `local`, então API e worker ficam fixados no mesmo nó para compartilhar os dados (o worker acessa o mesmo arquivo, com WAL).
+
+A stack usa a imagem pública publicada pelo workflow `.github/workflows/publish-container.yml`, que constrói para `linux/amd64` e `linux/arm64` e publica no GHCR.
 
 1. Aguarde a execução do workflow **Publish container image** após o push ao GitHub.
 2. Na página do pacote `monitor_telegram_chat_omnia` em **GitHub → Packages**, altere a visibilidade para **Public** para que os nós Swarm possam baixar a imagem sem credenciais.
 3. No Portainer conectado ao manager Swarm, abra **Stacks → Add stack → Upload** e envie `docker-stack.yml`.
-4. Configure `GITHUB_WEBHOOK_SECRET`, `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID` nas variáveis da Stack. Ajuste `GITHUB_REPOSITORY` para o repositório do Chat Mia, se não for o padrão.
+4. Em **Environment variables**, cole os valores de `.env.stack.example` e preencha `GITHUB_WEBHOOK_SECRET`, `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID`. Confira `MONITOR_NODE` (nó do Swarm), `MONITOR_API_PORT` e, se quiser travar a versão, `MONITOR_IMAGE` com uma tag `sha-*`.
 5. Implante a Stack. O proxy HTTPS no host deve encaminhar para `127.0.0.1:8067`.
 
-O nome do nó `compute01` deve corresponder exatamente a um nó do Swarm, e a porta `8067` precisa estar livre nele. O volume SQLite é local, então API e worker ficam fixados no mesmo nó para compartilhar os dados. O arquivo `docker-compose.yml` continua sendo o caminho de execução local/Docker Compose; não o use como Stack Swarm.
+O valor de `MONITOR_NODE` deve corresponder exatamente a um nó do Swarm (`docker node ls`), e a porta publicada precisa estar livre nele. O arquivo `docker-compose.yml` continua sendo o caminho de execução local/Docker Compose; não o use como Stack Swarm.
 
 ## Implantação em Linux/Oracle Cloud
 
@@ -174,9 +196,43 @@ O nome do nó `compute01` deve corresponder exatamente a um nó do Swarm, e a po
 - `POST /webhooks/github`: valida assinatura, allowlist, formato e delivery ID; persiste o evento e responde `202`.
 - `GET /health`: liveness simples.
 - `GET /health/ready`: confirma que o SQLite está acessível.
-- `GET /`: nome e versão do serviço.
+- `GET /metrics`: métricas em formato Prometheus (contadores de webhooks/entregas e gauges da fila).
+- `GET /` e `GET /dashboard*`: Dashboard Web (páginas HTML com visão geral e lista de eventos).
+- `GET /api/overview`, `GET /api/events`, `GET /api/events/{delivery_id}`: API JSON consumida pelo dashboard.
 
-Não há endpoints administrativos.
+O worker, quando `WORKER_HTTP_PORT` está definido, expõe `/health`, `/health/ready` e `/metrics` em porta própria (padrão do Compose: `8068`). Não há endpoints administrativos.
+
+## Dashboard Web
+
+O Dashboard é renderizado pelo próprio servidor (Jinja2) e também expõe uma API JSON, tudo em modo somente-leitura sobre a mesma fila persistida.
+
+- **`/dashboard`** — visão geral com KPIs (repositórios, eventos hoje, alertas high/critical) e o gráfico de eventos dos últimos 14 dias.
+- **`/dashboard/events`** — eventos com filtros (status, severidade, tipo, texto), ordenados do mais recente para o mais antigo e paginados.
+- **`/dashboard/events/{id}`** — detalhe de um evento com a mensagem HTML final e os metadados (repositório, título, ação, botões).
+- **`/api/overview`** e **`/api/events`** — endpoints JSON (respeitam `Accept: application/json`).
+
+### Autenticação
+
+Se `DASHBOARD_USERNAME` e `DASHBOARD_PASSWORD` forem configurados, o dashboard exige HTTP Basic; caso contrário permanece aberto (não recomendado em produção). O worker nunca expõe o dashboard.
+
+- `DASHBOARD_ENABLED=false` desliga as rotas do dashboard (retorna `404`).
+- `DASHBOARD_PAGE_SIZE` controla a paginação (padrão 25).
+
+## Observabilidade
+
+- Logs em JSON no stdout, com `request_id` por requisição (aceita `X-Request-Id` de um gateway) e tempo de resposta.
+- `/metrics` (API e worker) expõe:
+  - `webhook_accepted_total{event_type,status}`, `webhook_duplicated_total`, `webhook_errored_total`;
+  - `telegram_delivery_sent_total{severity}`, `telegram_delivery_failed_total{status,error}`;
+  - `queue_events{status}` e `queue_oldest_pending_age_seconds` (idade do item mais antigo ainda pendente — bom alerta de fila travada).
+- Respostas incluem cabeçalhos de segurança (`X-Content-Type-Options`, `X-Frame-Options`, `Content-Security-Policy`, `Referrer-Policy`).
+
+## Qualidade e CI
+
+- `python -m pytest`, `python -m ruff check .` e `python -m ruff format --check .` são os portões.
+- O workflow `.github/workflows/ci.yml` executa lint, formatação e testes em um único job com Python 3.12, a mesma versão do Dockerfile. Ele roda em pull requests para `main` ou `develop` e também pode ser iniciado manualmente. O build da imagem fica no workflow de publicação.
+- Opcional: `pre-commit install` para rodar Ruff e checagens básicas antes de cada commit (`.pre-commit-config.yaml`).
+- A publicação de imagem (`.github/workflows/publish-container.yml`) gera a tag `latest` a partir de `main` e a tag `develop` a partir de `develop`.
 
 ## Entrega, retries e limitações
 

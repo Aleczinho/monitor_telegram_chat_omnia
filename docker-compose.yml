@@ -10,6 +10,11 @@ services:
       GITHUB_REPOSITORY: ${GITHUB_REPOSITORY:-healthdevio/projeto-itia-dois}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       WEBHOOK_MAX_BODY_BYTES: ${WEBHOOK_MAX_BODY_BYTES:-1048576}
+      DASHBOARD_ENABLED: ${DASHBOARD_ENABLED:-true}
+      DASHBOARD_USERNAME: ${DASHBOARD_USERNAME:-}
+      DASHBOARD_PASSWORD: ${DASHBOARD_PASSWORD:-}
+      DASHBOARD_PAGE_SIZE: ${DASHBOARD_PAGE_SIZE:-25}
+      DASHBOARD_PUBLIC_URL: ${DASHBOARD_PUBLIC_URL:-http://localhost:8067}
     ports:
       - "127.0.0.1:8067:8067"
     volumes:
@@ -46,12 +51,27 @@ services:
       WORKER_MAX_ATTEMPTS: ${WORKER_MAX_ATTEMPTS:-8}
       WORKER_RETRY_BASE_SECONDS: ${WORKER_RETRY_BASE_SECONDS:-2}
       DEDUP_RETENTION_DAYS: ${DEDUP_RETENTION_DAYS:-90}
+      WORKER_HTTP_PORT: "8068"
+    ports:
+      - "127.0.0.1:8068:8068"
     volumes:
       - monitor_data:/data
     read_only: true
     tmpfs:
       - /tmp
     restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8068/health', timeout=3).read()",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     depends_on:
       api:
         condition: service_healthy

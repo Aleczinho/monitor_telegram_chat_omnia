@@ -1,6 +1,15 @@
 import html
+import re
 from datetime import UTC, datetime
 from urllib.parse import urlsplit
+
+_TAG_RE = re.compile(r"<[^>]+>")
+
+
+def strip_html(value: str) -> str:
+    """Best-effort plain text for search/indexing (drops tags, unescapes entities)."""
+    without_tags = _TAG_RE.sub("", value)
+    return html.unescape(without_tags).strip()
 
 
 def escape_text(value: str, limit: int = 1200) -> str:

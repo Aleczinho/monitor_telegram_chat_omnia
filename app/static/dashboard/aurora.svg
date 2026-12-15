@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="light">
+      <stop stop-color="#6366f1" stop-opacity="0"/>
+      <stop offset=".36" stop-color="#6366f1"/>
+      <stop offset=".55" stop-color="#ceaeff"/>
+      <stop offset=".75" stop-color="#8b5cf6"/>
+      <stop offset="1" stop-color="#d946ef" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="film" x2="0" y2="1">
+      <stop stop-color="#6771f2" stop-opacity="0"/>
+      <stop offset=".5" stop-color="#8b5cf6" stop-opacity=".08"/>
+      <stop offset="1" stop-color="#c4b5fd" stop-opacity=".48"/>
+    </linearGradient>
+    <filter id="haze" x="-20%" y="-70%" width="140%" height="240%">
+      <feGaussianBlur stdDeviation="16"/>
+    </filter>
+    <path id="arc" d="M0 264C395 340 474 64 720 92S1010 309 1200 123"/>
+  </defs>
+  <g fill="none" stroke="url(#light)">
+    <use href="#arc" filter="url(#haze)" stroke-width="32" opacity=".52"/>
+    <use href="#arc" stroke-width="2"/>
+    <path d="M0 272C395 334 493 41 720 92S936 310 1200 158" opacity=".64"/>
+    <path d="M0 298C310 290 497 44 720 92S987 338 1200 128" opacity=".38"/>
+    <path d="M382 189Q670-17 920 166T1220 69" opacity=".34"/>
+  </g>
+  <path d="M302 224C474 164 533 71 720 92S986 308 1220 104V0H302Z" fill="url(#film)" opacity=".3"/>
+</svg>
