@@ -1,139 +1,67 @@
+{% from "dashboard/ui.html" import symbols, icon %}
+{% set links = [
+  ('overview','Visão geral','/dashboard'),
+  ('events','Eventos','/dashboard/events'),
+  ('repo','Repositórios','/dashboard/repositories'),
+  ('send','Notificações','/dashboard/notifications')
+] %}
+{% set shortcuts = [
+  ('pull_request','Pull requests','/dashboard/events?event_type=pull_request'),
+  ('package','Dependabot','/dashboard/events?event_type=pull_request&q=dependabot'),
+  ('workflow_run','CI/CD','/dashboard/events?event_type=workflow_run'),
+] %}
+{% set current = 'package' if filters and filters.event_type == 'pull_request' and filters.q|lower == 'dependabot'
+  else filters.event_type if filters and filters.event_type in ['pull_request','workflow_run'] else active %}
 <!doctype html>
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Omnia{% endblock %} · Monitor Telegram Chat Omnia</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="http://fonts.gstatic.com">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <style>
-    :root {
-      --bg: #09090b;
-      --panel: #101012;
-      --panel-hover: #18181b;
-      --text: #fafafa;
-      --muted: #a1a1aa;
-      --text-muted: #71717a;
-      --border: #1f1f23;
-      --accent: #3b82f6;
-      --accent-hover: #2563eb;
-    }
-    * { box-sizing: border-box; }
-    body { margin: 0; background: var(--bg); color: var(--text);
-      font: 14px/1.5 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
-    a { color: inherit; text-decoration: none; }
-    a:hover { opacity: 0.85; }
-
-    header { background: rgba(16,16,18,.8); border-bottom:  sticky; position: sticky; top: 0; z-index: 100;
-      padding: 0 24px; height: 60px; display: flex; align-items: center; gap: 24px;
-      backdrop-filter: blur(12px); -webkit-backdorp-filter: blur(12px); }
-    .brand { font-weight: 700; font-size: 15px; letter-spacing: -0.02em; }
-    .brand small { color: var(--text-muted); font-weight: 400; margin-left: 8px; font-size: 12px; }
-    nav { display: flex; gap: 2px; }
-    nav a { padding: 7px 14px; border-radius: 6px; color: var(--text-muted); font-size: 13.5px; font-weight: 500; transition: all .15s; }
-    nav a:hover { color: var(--text); background: var(--panel-hover); }
-    nav a.active { color: var(--text); background: var(--panel-hover); }
-    header .spacer { flex: 1; }
-    header .env { color: var(--text-muted); font-size: 12px; font-family: ui-monospace, monospace; }
-    header .env a { color: var(--text-muted); }
-    header .env a:hover { color: var(--text); }
-
-    main { max-width: 1080px; margin: 36px auto; padding: 0 24px; }
-    h1 { font-size: 22px; font-weight: 600; letter-spacing: -0.03em; margin: 0 0 24px; }
-    h1 span { color: var(--text-muted); font-weight: 400; font-size: 14px; }
-
-    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 32px; }
-    .kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 18px 20px; }
-    .kpi .label { color: var(--text-muted); font-size: 12px; margin-bottom: 6px; font-weight: 500; }
-    .kpi .value { font-size: 28px; font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
-
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
-    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
-    .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 20px; margin-bottom: 12px; }
-    .panel h2 { margin: 0 0 14px; font-size: 11px; color: var(--text-muted); font-weight: 600;
-      text-transform: uppercase; letter-spacing: 0.08em; }
-
-    table { width: 100%; border-collapse: collapse; }
-    th { text-align: left; color: var(--text-muted); font-size: 11px; font-weight: 600;
-      text-transform: uppercase; letter-spacing: 0.06em; padding: 10px 12px; border-bottom: 1px solid var(--border); }
-    td { padding: 12px; border-bottom: 1px solid var(--border); font-size: 13.5px; vertical-align: middle; }
-    tbody tr:last-child td { border-bottom: none; }
-    tbody tr { transition: background 0.1s; }
-    tbody tr:hover { background: var(--panel-hover); }
-
-    .badge { display: inline-block; padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; }
-    .b-pending { background: #172554; color: #93c5fd; }
-    .b-processing { background: #2e1065; color: #c4b5fd; }
-    .b-sent { background: #052e16; color: #86efac; }
-    .b-ignored { background: #27272a; color: #a1a1aa; }
-    .b-failed { background: #450a0a; color: #fca5a5; }
-    .b-critical { background: #450a0a; color: #fca5a5; }
-    .b-high { background: #431407; color: #fdba74; }
-    .b-info { background: #0c2d48; color: #7dd3fc; }
-    .b-low { background: #27272a; color: #a1a1aa; }
-
-    .bars { display: flex; align-items: flex-end; gap: 4px; height: 110px; }
-    .bars .bar { flex: 1; background: #1d4ed8; border-radius: 3px 3px 0 0; min-height: 3px; position: relative;
-      transition: background 0.15s; }
-    .bars .bar:hover { background: #3b82f6; }
-    .bars .bar:hover::after { content: attr(data-tip); position: absolute; bottom: 100%; left: 50%;
-      transform: translateX(-50%); background: #27272a; color: var(--text); padding: 4px 8px;
-      border-radius: 6px; font-size: 11px; white-space: nowrap; z-index: 10;
-      border: 1px solid var(--border); }
-    .bars-labels { display: flex; gap: 4px; margin-top: 8px; }
-    .bars-labels span { flex: 1; text-align: center; font-size: 10px; color: var(--text-muted);
-      font-variant-numeric: tabular-nums; }
-
-    .dist-row { display: flex; align-items: center; gap: 12px; margin: 10px 0; }
-    .dist-row .name { width: 140px; color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 6px; }
-    .dist-row .bar-track { flex: 1; height: 6px; background: var(--panel-hover); border-radius: 3px; overflow: hidden; }
-    .dist-row .bar-fill { height: 100%; background: var(--accent); border-radius: 3px; }
-    .dist-row .count { width: 36px; text-align: right; font-size: 13px; font-weight: 600;
-      font-variant-numeric: tabular-nums; }
-
-    .muted { color: var(--text-muted); }
-    .mono { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12.5px; }
-
-    pre.message { background: var(--bg); border: 1px solid var(--border); padding: 16px; border-radius: 8px;
-      overflow-x: auto; font-size: 12.5px; line-height: 1.6; white-space: pre-wrap;
-      font-family: ui-monospace, 'SF Mono', Menlo, monospace; margin: 0; }
-
-    .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; align-items: center; }
-    .toolbar select, .toolbar input { background: var(--panel); color: var(--text);
-      border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; font: inherit; font-size: 13px;
-      transition: border-color 0.15s; }
-    .toolbar select:focus, .toolbar input:focus { outline: none; border-color: var(--accent); }
-    .toolbar button { background: var(--accent); color: #fff; border: 0; border-radius: 6px;
-      padding: 8px 16px; font-weight: 500; font-size: 13px; cursor: pointer; transition: background 0.15s; }
-    .toolbar button:hover { background: var(--accent-hover); }
-
-    .btn { display: inline-block; padding: 7px 14px; border-radius: 6px; font-size: 13px; font-weight: 500;
-      background: var(--panel-hover); border: 1px solid var(--border); color: var(--text);
-      transition: all 0.15s; }
-    .btn:hover { background: #27272a; border-color: #3f3f46; opacity: 1; }
-    .btn-sm { padding: 4px 10px; font-size: 12px; }
-
-    .pager { display: flex; gap: 6px; align-items: center; margin-top: 16px; justify-content: flex-end; }
-    .pager .btn { background: var(--panel); }
-    .pager span.info { color: var(--text-muted); font-size: 12.5px; padding: 0 8px; }
-
-    .empty { color: var(--text-muted); padding: 40px; text-align: center; font-size: 13px; }
-  </style>
+  <title>{% block title %}Omnia{% endblock %} · Omnia Monitor</title>
+  <link rel="icon" href="/dashboard/assets/omnia.svg">
+  <link rel="stylesheet" href="/dashboard/assets/liquid.css">
+  <script defer src="/dashboard/assets/dashboard.js"></script>
 </head>
 <body>
-<header>
-  <span class="brand">Omnia<small>monitor</small></span>
-  <nav>
-    <a href="/dashboard" class="{{ 'active' if active == 'overview' else '' }}">Visão geral</a>
-    <a href="/dashboard/events" class="{{ 'active' if active == 'events' else '' }}">Eventos</a>
+{{ symbols() }}
+<a class="skip" href="#conteudo">Ir para o conteúdo</a>
+<div class="ambient" aria-hidden="true"></div>
+<aside class="glass frost">
+  <a class="brand" href="/dashboard"><img src="/dashboard/assets/omnia.svg" alt="" width="39" height="39">omnia<span>/ monitor</span></a>
+  <nav aria-label="Principal">
+    {% for key,label,url in links %}
+      {% if loop.first %}<small>Monitoramento</small>{% elif key == 'repo' %}<small>GitHub</small>{% elif key == 'send' %}<small>Telegram</small>{% endif %}
+      <a href="{{ url }}" {% if key == active %}aria-current="page"{% endif %}>{{ icon(key) }}{{ label }}</a>
+    {% endfor %}
   </nav>
-  <span class="spacer"></span>
-  <span class="env">v{{ app_version }} · <a href="/metrics">metrics</a> · <a href="/health/ready">health</a></span>
-</header>
-<main>
-  {% block content %}{% endblock %}
-</main>
+  <footer>
+    <a href="/metrics">{{ icon('chart') }}Métricas {{ icon('external') }}</a>
+    <a href="/health/ready">{{ icon('events') }}Readiness {{ icon('external') }}</a>
+    <code>Omnia Monitor · v{{ app_version }}</code>
+  </footer>
+</aside>
+<div class="workspace">
+  <header class="glass frost">
+    <div class="crumb"><a href="/dashboard">Monitor</a>{{ icon('right') }}{{ self.title() }}</div>
+    <button class="search" type="button" data-command hidden>{{ icon('search') }} Buscar <kbd>Ctrl K</kbd></button>
+    <a class="refresh btn" href="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}" aria-label="Atualizar página" title="Atualizar página">{{ icon('refresh') }}</a>
+  </header>
+  <main id="conteudo" tabindex="-1">{% block content %}{% endblock %}</main>
+  <div class="utilities"><a href="/metrics">Métricas ↗</a><a href="/health/ready">Readiness ↗</a> v{{ app_version }}</div>
+</div>
+<dialog class="glass" aria-label="Comandos e busca" id="commands">
+  <form id="event-search" action="/dashboard/events" method="get">
+    {{ icon('search') }}
+    <input name="q" type="search" aria-label="Buscar eventos" placeholder="Buscar eventos ou repositórios" maxlength="120" autofocus>
+    <button type="button" aria-label="Fechar" class="btn">{{ icon('close') }}</button>
+  </form>
+  <span class="sr-only" role="status"></span>
+  <div class="choices">
+    <button type="submit" form="event-search" hidden>{{ icon('search') }}Pesquisar no histórico ↵</button>
+    {% for key,label,url in links + shortcuts %}<a href="{{ url }}">{{ icon(key) }}{{ label }}</a>{% endfor %}
+    <a href="/dashboard/notifications?status=failed">{{ icon('failed') }}Falhas de envio</a>
+    <a href="/dashboard/events?severity=critical">{{ icon('alert') }}Eventos críticos</a>
+  </div>
+</dialog>
 </body>
 </html>

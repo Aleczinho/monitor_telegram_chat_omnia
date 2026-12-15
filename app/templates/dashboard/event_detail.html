@@ -1,44 +1,36 @@
 {% extends "dashboard/base.html" %}
+{% from "dashboard/ui.html" import icon, badge, version %}
 {% block title %}Evento{% endblock %}
 {% block content %}
-<div class="toolbar" style="margin-bottom: 6px;">
-  <a href="/dashboard/events" class="btn">Voltar</a>
-  <a href="/dashboard" class="btn">Visão geral</a>
+<div class="heading">
+  <h1>{{ event_label(event.event_type) if event else 'Evento não encontrado' }}</h1>
+  <a class="btn" href="/dashboard/events">Voltar aos eventos</a>
 </div>
-<h1>{{ event_icon(event.event_type) }} {{ event_label(event.event_type) }}</h1>
-
-<div class="grid-2">
-  <div class="panel">
-    <h2>Detalhes</h2>
-    <table>
-      <tbody>
-        <tr><td class="muted">Título</td><td>{{ event.title or '—' }}</td></tr>
-        <tr><td class="muted">Repositório</td><td class="mono">{{ event.repository or '—' }}</td></tr>
-        <tr><td class="muted">Ação</td><td class="mono">{{ event.action or '—' }}</td></tr>
-        <tr><td class="muted">Severidade</td><td><span class="badge b-{{ event.severity }}">{{ event.severity }}</span></td></tr>
-        <tr><td class="muted">Status</td><td><span class="badge b-{{ event.status }}">{{ event.status }}</span></td></tr>
-        <tr><td class="muted">Tentativas</td><td class="mono">{{ event.attempts }}</td></tr>
-        <tr><td class="muted">Recebido</td><td class="mono">{{ format_datetime(event.received_at) }}</td></tr>
-        <tr><td class="muted">Enviado</td><td class="mono">{{ format_datetime(event.sent_at) }}</td></tr>
-        {% if event.last_error %}<tr><td class="muted">Último erro</td><td class="mono">{{ event.last_error }}</td></tr>{% endif %}
-        <tr><td class="muted">Delivery ID</td><td class="mono">{{ event.delivery_id }}</td></tr>
-      </tbody>
-    </table>
-  </div>
-
-  <div class="panel">
-    <h2>Mensagem enviada (Telegram)</h2>
+{% if event %}
+<div class="event-detail">
+  <section class="glass panel">
+    <h2>{{ event.title or 'Detalhes' }}</h2>
+    {% if event.event_type == 'pull_request' %}{{ version(dependency_update(event.title)) }}{% endif %}
+    <dl>
+      <dt>Repositório</dt><dd><code>{{ event.repository or '—' }}</code></dd>
+      <dt>Ação</dt><dd><code>{{ event.action or '—' }}</code></dd>
+      <dt>Severidade</dt><dd>{{ badge(event.severity) }}</dd>
+      <dt>Recebido</dt><dd>{{ format_datetime(event.received_at) }}</dd>
+      <dt>Delivery ID</dt><dd><code>{{ event.delivery_id }}</code></dd>
+    </dl>
     {% if event.message_html %}
-    <pre class="message">{{ event.message_html }}</pre>
-    {% else %}
-    <div class="empty">Evento sem mensagem (ignorado).</div>
+    <details>
+      <summary>Ver código da mensagem gerada</summary>
+      <pre>{{ event.message_html }}</pre>
+    </details>
     {% endif %}
-    {% if event.buttons %}
-    <h2 style="margin-top:16px;">Botões</h2>
-    {% for b in event.buttons %}
-    <div><a href="{{ b.url }}" rel="noopener noreferrer" target="_blank">{{ b.text }}</a></div>
-    {% endfor %}
-    {% endif %}
-  </div>
+
+    <div class="actions">
+      {% for b in event.buttons %}
+        <a class="btn" href="{{ b.url }}" rel="noopener noreferrer" target="_blank">{{ b.text }} {{ icon('external') }}</a>
+      {% endfor %}
+    </div>
+  </section>
 </div>
+{% endif %}
 {% endblock %}

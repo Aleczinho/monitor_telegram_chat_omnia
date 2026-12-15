@@ -1,63 +1,46 @@
 {% extends "dashboard/base.html" %}
-{% block title %}Eventos{% endblock %}
+{% from "dashboard/ui.html" import icon, feed, empty, pagination %}
+{% block title %}{{ {'package':'Dependabot','pull_request':'Pull requests','workflow_run':'CI/CD'}.get(current,'Eventos') }}{% endblock %}
 {% block content %}
-<h1>Eventos <span class="muted" style="font-size:14px;font-weight:400;">({{ total }} no total)</span></h1>
-
-<form class="toolbar" method="get" action="/dashboard/events">
-  <input type="search" name="q" placeholder="Buscar título / repositório…" value="{{ filters.q }}" size="26">
-  <select name="status">
-    <option value="">Status: todos</option>
-    {% for s in ['pending', 'processing', 'sent', 'ignored', 'failed'] %}
-    <option value="{{ s }}" {{ 'selected' if filters.status == s else '' }}>{{ s }}</option>
+<div class="heading"><h1>{{ self.title() }}</h1><span>{{ total }} no total</span></div>
+<nav class="actions filters" aria-label="Atalhos de eventos">
+  {% for key,label,url in shortcuts %}
+    <a class="btn" href="{{ url }}" {% if current == key %}aria-current="page"{% endif %}>{{ icon(key) }}{{ label }}</a>
+  {% endfor %}
+</nav>
+{% if filters.status %}<p>Filtro de envio · {{ filters.status }}</p>{% endif %}
+{% if filters.repository %}<p>Repositório · <code>{{ filters.repository }}</code></p>{% endif %}
+{% if current == 'package' %}
+<p>PRs com “dependabot” no título, repositório ou mensagem. <a href="/dashboard/events?event_type=pull_request&q=bump">Buscar também por “bump” →</a></p>
+{% endif %}
+<form class="toolbar glass frost" method="get" action="/dashboard/events">
+  {% if filters.repository %}<input type="hidden" name="repository" value="{{ filters.repository }}">{% endif %}
+  <label>Busca<input type="search" name="q" maxlength="120" placeholder="Título, repositório ou mensagem" value="{{ filters.q }}"></label>
+  {% if filters.status %}<input type="hidden" name="status" value="{{ filters.status }}">{% endif %}
+  <label>Severidade<select name="severity">
+    <option value="">Sem filtro</option>
+    {% for key,text in [('critical','Crítica'),('high','Alta'),('info','Informativa'),('low','Baixa')] %}
+      <option value="{{ key }}" {% if filters.severity == key %}selected{% endif %}>{{ text }}</option>
     {% endfor %}
-  </select>
-  <select name="severity">
-    <option value="">Severidade: todas</option>
-    {% for s in ['critical', 'high', 'info', 'low'] %}
-    <option value="{{ s }}" {{ 'selected' if filters.severity == s else '' }}>{{ s }}</option>
-    {% endfor %}
-  </select>
-  <select name="event_type">
-    <option value="">Tipo: todos</option>
+  </select></label>
+  <label>Tipo<select name="event_type">
+    <option value="">Todos</option>
     {% for t in event_type_options %}
-    <option value="{{ t }}" {{ 'selected' if filters.event_type == t else '' }}>{{ event_label(t) }}</option>
+      <option value="{{ t }}" {% if filters.event_type == t %}selected{% endif %}>{{ event_label(t) }}</option>
     {% endfor %}
-  </select>
-  <button type="submit">Filtrar</button>
-  <a href="/dashboard/events" class="muted" style="align-self:center;">limpar</a>
+    {% if filters.event_type and filters.event_type not in event_type_options %}
+      <option value="{{ filters.event_type }}" selected>{{ event_label(filters.event_type) }}</option>
+    {% endif %}
+  </select></label>
+  <button class="btn liquid" type="submit">{{ icon('filter') }} Filtrar</button>
+  <a class="btn" href="/dashboard/events">Limpar</a>
 </form>
-
-<div class="panel">
-  {% if events %}
-  <table>
-    <thead>
-      <tr><th>Quando</th><th>Tipo</th><th>Repositório</th><th>Título</th><th>Severidade</th><th>Status</th><th></th></tr>
-    </thead>
-    <tbody>
-      {% for e in events %}
-      <tr>
-        <td class="muted" title="{{ format_datetime(e.received_at) }}">{{ relative_time(e.received_at) }}</td>
-        <td>{{ event_icon(e.event_type) }} {{ event_label(e.event_type) }}</td>
-        <td class="mono">{{ e.repository or '—' }}</td>
-        <td><a href="/dashboard/events/{{ e.delivery_id }}">{{ e.title or '—' }}</a></td>
-        <td><span class="badge b-{{ e.severity }}">{{ e.severity }}</span></td>
-        <td><span class="badge b-{{ e.status }}">{{ e.status }}</span></td>
-        <td><a href="/dashboard/events/{{ e.delivery_id }}" class="btn btn-sm">Abrir</a></td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+<section class="glass panel">
+  <h2>{{ icon('clock') }}Histórico de eventos</h2>
+  {% if events %}{{ feed(events) }}
   {% else %}
-  <div class="empty">Nenhum evento encontrado com esses filtros.</div>
+    {{ empty('Nenhum evento corresponde aos filtros.' if filters.values()|select|list else 'Nenhum evento nesta página.') }}
   {% endif %}
-
-  {% if pages > 1 %}
-  {% set base = '/dashboard/events?' ~ 'status=' ~ filters.status ~ '&severity=' ~ filters.severity ~ '&event_type=' ~ filters.event_type ~ '&q=' ~ filters.q %}
-  <div class="pager">
-    {% if page > 1 %}<a href="{{ base }}&page={{ page - 1 }}" class="btn btn-sm">← Anterior</a>{% else %}<span class="btn btn-sm disabled" style="opacity:0.5;cursor:not-allowed;">← Anterior</span>{% endif %}
-    <span style="padding: 4px 10px; font-weight: 600; color: var(--muted);">Pág. {{ page }} de {{ pages }}</span>
-    {% if page < pages %}<a href="{{ base }}&page={{ page + 1 }}" class="btn btn-sm">Próxima →</a>{% else %}<span class="btn btn-sm disabled" style="opacity:0.5;cursor:not-allowed;">Próxima →</span>{% endif %}
-  </div>
-  {% endif %}
-</div>
+  {{ pagination('/dashboard/events?' ~ (filters|urlencode),page,pages) }}
+</section>
 {% endblock %}

@@ -308,9 +308,16 @@ class QueueStore:
         event_type: str | None = None,
         severity: str | None = None,
         search: str | None = None,
+        notifications_only: bool = False,
+        repository: str | None = None,
     ) -> tuple[list[dict[str, object]], int]:
         where: list[str] = []
         params: list[object] = []
+        if notifications_only:
+            where.append("message_html IS NOT NULL AND status != 'ignored'")
+        if repository:
+            where.append("repository = ? COLLATE NOCASE")
+            params.append(repository)
         if status:
             where.append("status = ?")
             params.append(status)

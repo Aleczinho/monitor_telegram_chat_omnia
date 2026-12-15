@@ -80,7 +80,9 @@ def test_overview_page_renders_real_data(settings):
         assert response.status_code == 200
         assert "text/html" in response.headers["content-type"]
         assert "Visão geral" in response.text
-        assert "Implementar login" in response.text
+        assert 'data-metric="events">3</strong>' in response.text
+        assert "Implementar login" not in response.text
+        assert "Fila de notificações" not in response.text
     finally:
         client.__exit__(None, None, None)
 
@@ -144,6 +146,8 @@ def test_dashboard_requires_auth_when_configured(tmp_path):
     _app, client = _client(settings)
     try:
         assert client.get("/dashboard").status_code == 401
+        assert client.get("/dashboard/notifications").status_code == 401
+        assert client.get("/dashboard/repositories").status_code == 401
         assert client.get("/api/overview").status_code == 401
 
         token = base64.b64encode(b"admin:secret").decode()
@@ -173,4 +177,6 @@ def test_dashboard_can_be_disabled(tmp_path):
     app = create_app(settings)
     with TestClient(app) as client:
         assert client.get("/dashboard").status_code == 404
+        assert client.get("/dashboard/notifications").status_code == 404
+        assert client.get("/dashboard/repositories").status_code == 404
         assert client.get("/api/overview").status_code == 404

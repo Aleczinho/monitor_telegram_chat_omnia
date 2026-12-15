@@ -1,0 +1,23 @@
+{% extends "dashboard/base.html" %}
+{% from "dashboard/ui.html" import icon %}
+{% block title %}Repositórios{% endblock %}
+{% block content %}
+<div class="heading"><h1>Repositórios</h1><span>GitHub</span></div>
+<div class="layout">
+  <section class="glass panel">
+    <h2>{{ icon('repo') }}Fontes de eventos</h2>
+    {% for name,state,count in repositories %}
+      <div class="source">
+        <div><code>{{ name }}</code><div class="meta">{{ state }}</div></div>
+        {% if count %}
+          <a class="btn" href="/dashboard/events?repository={{ name|urlencode }}">{{ count }} {{ 'evento' if count == 1 else 'eventos' }} {{ icon('arrow') }}</a>
+        {% else %}<span class="meta">Sem eventos</span>{% endif %}
+      </div>
+    {% endfor %}
+  </section>
+  <section class="glass panel shine">
+    <h2>{{ icon('workflow_run') }}Conectar outro repositório</h2>
+    <p>A conexão de novos repositórios pelo painel está em aberto. Por enquanto, esta página permite consultar as fontes já configuradas e o histórico.</p>
+  </section>
+</div>
+{% endblock %}

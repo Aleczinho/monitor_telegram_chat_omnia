@@ -14,12 +14,14 @@ from fastapi.templating import Jinja2Templates
 from app import __version__
 from app.config import Settings
 from app.dashboard import auth, presenters
+from app.formatting import strip_html
 from app.queue_store import QueueStore
 
 _TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
 templates = Jinja2Templates(directory=str(_TEMPLATES_DIR))
 templates.env.globals.update(
     event_label=presenters.event_label,
+    dependency_update=presenters.dependency_update,
     event_icon=presenters.event_icon,
     relative_time=presenters.relative_time,
     format_datetime=presenters.format_datetime,
@@ -101,27 +103,15 @@ async def overview(request: Request) -> Response:
         return _unauthorized()
 
     queue = _queue(request)
-    counts = await queue.counts()
     event_types = await queue.event_type_counts()
     severities = await queue.severity_counts()
     daily = await queue.daily_counts(days=14)
-    oldest_age = await queue.oldest_pending_age_seconds()
-    recent, _total = await queue.list_events(limit=8)
-
     max_daily = max((d["count"] for d in daily), default=0) or 1
-    total_events = sum(counts.values())
     kpis = {
         "repositories": len(await queue.repository_counts()),
-        "events_24h": sum(d["count"] for d in daily[-1:]),
+        "events_today": daily[-1]["count"] if daily else 0,
         "alerts": severities.get("critical", 0) + severities.get("high", 0),
-        "total_events": total_events,
-        "queue_pending": counts.get("pending", 0),
-        "queue_failed": counts.get("failed", 0),
-        "oldest_pending_age": presenters.relative_time(
-            time.time() - oldest_age if oldest_age else None
-        )
-        if oldest_age
-        else "—",
+        "total_events": sum(event_types.values()),
     }
 
     response = templates.TemplateResponse(
@@ -130,18 +120,10 @@ async def overview(request: Request) -> Response:
         {
             "active": "overview",
             "kpis": kpis,
-            "counts": counts,
             "event_types": event_types,
             "severities": severities,
             "daily": daily,
             "max_daily": max_daily,
-            "recent_events": [_event_view(r) for r in recent],
-            "health": {
-                "pending": counts.get("pending", 0),
-                "processing": counts.get("processing", 0),
-                "failed": counts.get("failed", 0),
-                "sent": counts.get("sent", 0),
-            },
         },
     )
     if settings.dashboard_auth_required():
@@ -156,6 +138,78 @@ async def overview(request: Request) -> Response:
     return response
 
 
+@router.get("/notifications", response_class=HTMLResponse)
+async def notifications_page(
+    request: Request, status: str | None = None, page: str | None = None
+) -> Response:
+    settings = _settings(request)
+    if not settings.dashboard_enabled:
+        return JSONResponse(status_code=404, content={"detail": "Dashboard disabled"})
+    if not _authorized(request):
+        return _unauthorized()
+
+    queue = _queue(request)
+    selected = status if status in _VALID_STATUS - {"ignored"} else None
+    size = settings.dashboard_page_size
+    number = _parse_int(page, 1, 1, 10_000)
+    rows, total = await queue.list_events(
+        notifications_only=True, status=selected, limit=size, offset=(number - 1) * size
+    )
+    counts = await queue.counts()
+    counts.pop("ignored", None)
+    age = await queue.oldest_pending_age_seconds()
+    return templates.TemplateResponse(
+        request,
+        "dashboard/notifications.html",
+        {
+            "active": "send",
+            "notifications": [
+                {**_event_view(row), "message": strip_html(str(row["message_html"]))}
+                for row in rows
+            ],
+            "counts": counts,
+            "oldest": presenters.relative_time(time.time() - age) if age else None,
+            "selected": selected,
+            "page": number,
+            "pages": max(1, (total + size - 1) // size),
+        },
+    )
+
+
+@router.get("/repositories", response_class=HTMLResponse)
+async def repositories_page(request: Request) -> Response:
+    settings = _settings(request)
+    if not settings.dashboard_enabled:
+        return JSONResponse(status_code=404, content={"detail": "Dashboard disabled"})
+    if not _authorized(request):
+        return _unauthorized()
+
+    queue = _queue(request)
+    primary = settings.github_repository
+    repositories = {primary.casefold(): (primary, "Principal")}
+    for row in await queue.list_repositories():
+        name = str(row["full_name"])
+        repositories.setdefault(
+            name.casefold(), (name, "Autorizado" if row["enabled"] else "Desativado")
+        )
+    totals: dict[str, int] = {}
+    for name, count in (await queue.repository_counts()).items():
+        key = name.casefold()
+        repositories.setdefault(key, (name, "Somente histórico"))
+        totals[key] = totals.get(key, 0) + count
+
+    return templates.TemplateResponse(
+        request,
+        "dashboard/repositories.html",
+        {
+            "active": "repo",
+            "repositories": [
+                (name, state, totals.get(key, 0)) for key, (name, state) in repositories.items()
+            ],
+        },
+    )
+
+
 @router.get("/events", response_class=HTMLResponse)
 async def events_page(
     request: Request,
@@ -164,6 +218,7 @@ async def events_page(
     severity: str | None = None,
     q: str | None = None,
     page: str | None = None,
+    repository: str | None = None,
 ) -> Response:
     settings = _settings(request)
     if not settings.dashboard_enabled:
@@ -186,6 +241,7 @@ async def events_page(
         event_type=type_filter,
         severity=severity_filter,
         search=search,
+        repository=repository or None,
     )
     pages = max(1, (total + page_size - 1) // page_size)
 
@@ -203,6 +259,7 @@ async def events_page(
                 "status": status_filter or "",
                 "event_type": type_filter or "",
                 "severity": severity_filter or "",
+                "repository": repository or "",
                 "q": search or "",
             },
             "event_type_options": sorted((await queue.event_type_counts()).keys()),
@@ -220,8 +277,10 @@ async def event_detail(request: Request, delivery_id: str) -> Response:
 
     event = await _queue(request).get_event(delivery_id)
     if event is None:
-        return HTMLResponse(
-            '<p>Evento não encontrado. <a href="/dashboard/events">Voltar</a></p>',
+        return templates.TemplateResponse(
+            request,
+            "dashboard/event_detail.html",
+            {"active": "events", "event": None},
             status_code=404,
         )
     return templates.TemplateResponse(
