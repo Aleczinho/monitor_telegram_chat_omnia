@@ -4,7 +4,7 @@ services:
   api:
     image: ${MONITOR_IMAGE:-ghcr.io/aleczinho/monitor_telegram_chat_omnia:latest}
     networks:
-      - omnia
+      - saudehd_network
     environment:
       APP_ENV: production
       APP_HOST: 0.0.0.0
@@ -18,7 +18,7 @@ services:
       DASHBOARD_USERNAME: ${DASHBOARD_USERNAME:-}
       DASHBOARD_PASSWORD: ${DASHBOARD_PASSWORD:-}
       DASHBOARD_PAGE_SIZE: ${DASHBOARD_PAGE_SIZE:-25}
-      DASHBOARD_PUBLIC_URL: ${DASHBOARD_PUBLIC_URL:-http://localhost:8067}
+      DASHBOARD_PUBLIC_URL: ${DASHBOARD_PUBLIC_URL:-http://telegram-monitor.cloud.grupopw2c.com.br/}
     ports:
       - target: 8067
         published: ${MONITOR_API_PORT:-8067}
@@ -74,7 +74,7 @@ services:
   worker:
     image: ${MONITOR_IMAGE:-ghcr.io/aleczinho/monitor_telegram_chat_omnia:latest}
     networks:
-      - omnia
+      - saudehd_network
     command: ["python", "-m", "app.worker"]
     environment:
       APP_ENV: production
