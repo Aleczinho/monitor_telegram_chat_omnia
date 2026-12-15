@@ -230,7 +230,7 @@ Se `DASHBOARD_USERNAME` e `DASHBOARD_PASSWORD` forem configurados, o dashboard e
 ## Qualidade e CI
 
 - `python -m pytest`, `python -m ruff check .` e `python -m ruff format --check .` são os portões.
-- O workflow `.github/workflows/ci.yml` roda lint, format, testes (Python 3.12 e 3.13) e um build de imagem em `main`/`develop` e em pull requests.
+- O workflow `.github/workflows/ci.yml` executa lint, formatação e testes em um único job com Python 3.12, a mesma versão do Dockerfile. Ele roda em pull requests para `main` ou `develop` e também pode ser iniciado manualmente. O build da imagem fica no workflow de publicação.
 - Opcional: `pre-commit install` para rodar Ruff e checagens básicas antes de cada commit (`.pre-commit-config.yaml`).
 - A publicação de imagem (`.github/workflows/publish-container.yml`) gera a tag `latest` a partir de `main` e a tag `develop` a partir de `develop`.
 
