@@ -162,17 +162,26 @@ Não use `docker compose down -v` se quiser preservar a fila e o histórico de d
 
 ### Docker Swarm pelo Portainer
 
-O arquivo `docker-stack.yml` é uma Stack Swarm para **Stacks → Add stack → Upload**. Ele define uma réplica da API e do worker, ambos fixados no nó `compute01`, com políticas de reinício e atualização. Os serviços usam a rede overlay externa `projeto-itia-2_omnia_net` já criada pelo Chat Mia, evitando criar outra rede padrão. A API publica a porta `8067` em modo host; restrinja essa porta no firewall para que o acesso externo passe pelo proxy HTTPS.
+O arquivo `docker-stack.yml` é uma Stack Swarm para **Stacks → Add stack → Upload**. Ele foi modelado a partir da Stack do Chat Mia (`apps/docker/pw2c/docker-stack.yml`) e roda no **mesmo servidor/Swarm** daquele projeto: os serviços usam a rede overlay **externa** `projeto-itia-2_omnia_net` já criada pelo Chat Mia, então o webhook pode ser roteado pelo proxy do servidor sem criar uma rede paralela.
 
-A stack usa a imagem pública `ghcr.io/aleczinho/monitor_telegram_chat_omnia:latest`. O workflow `.github/workflows/publish-container.yml` constrói imagens para `linux/amd64` e `linux/arm64` e publica no GHCR quando há mudanças no código na branch `main`.
+Convenções herdadas da Stack de referência:
+
+- `deploy` completo (replicas, placement, `restart_policy`, `update_config`, `rollback_config`) por serviço.
+- Rótulo de versão/imagem por variável (`MONITOR_IMAGE`), para deploy reprodutível em vez de depender só de `:latest`.
+- `stop_grace_period` para drenar envios do worker sem perder itens (o que sobrar volta para a fila via lease).
+- `logging` com `json-file` limitado (rotação de 10 MB × 3) e `resources.limits` de memória.
+
+A API publica a porta `8067` em modo host; restrinja essa porta no firewall para que o acesso externo passe pelo proxy HTTPS. O volume SQLite é `local`, então API e worker ficam fixados no mesmo nó para compartilhar os dados (o worker acessa o mesmo arquivo, com WAL).
+
+A stack usa a imagem pública publicada pelo workflow `.github/workflows/publish-container.yml`, que constrói para `linux/amd64` e `linux/arm64` e publica no GHCR.
 
 1. Aguarde a execução do workflow **Publish container image** após o push ao GitHub.
 2. Na página do pacote `monitor_telegram_chat_omnia` em **GitHub → Packages**, altere a visibilidade para **Public** para que os nós Swarm possam baixar a imagem sem credenciais.
 3. No Portainer conectado ao manager Swarm, abra **Stacks → Add stack → Upload** e envie `docker-stack.yml`.
-4. Configure `GITHUB_WEBHOOK_SECRET`, `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID` nas variáveis da Stack. Ajuste `GITHUB_REPOSITORY` para o repositório do Chat Mia, se não for o padrão.
+4. Em **Environment variables**, cole os valores de `.env.stack.example` e preencha `GITHUB_WEBHOOK_SECRET`, `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID`. Confira `MONITOR_NODE` (nó do Swarm), `MONITOR_API_PORT` e, se quiser travar a versão, `MONITOR_IMAGE` com uma tag `sha-*`.
 5. Implante a Stack. O proxy HTTPS no host deve encaminhar para `127.0.0.1:8067`.
 
-O nome do nó `compute01` deve corresponder exatamente a um nó do Swarm, e a porta `8067` precisa estar livre nele. O volume SQLite é local, então API e worker ficam fixados no mesmo nó para compartilhar os dados. O arquivo `docker-compose.yml` continua sendo o caminho de execução local/Docker Compose; não o use como Stack Swarm.
+O valor de `MONITOR_NODE` deve corresponder exatamente a um nó do Swarm (`docker node ls`), e a porta publicada precisa estar livre nele. O arquivo `docker-compose.yml` continua sendo o caminho de execução local/Docker Compose; não o use como Stack Swarm.
 
 ## Implantação em Linux/Oracle Cloud
 

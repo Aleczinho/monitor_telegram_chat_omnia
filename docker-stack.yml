@@ -2,7 +2,7 @@ version: "3.8"
 
 services:
   api:
-    image: ghcr.io/aleczinho/monitor_telegram_chat_omnia:latest
+    image: ${MONITOR_IMAGE:-ghcr.io/aleczinho/monitor_telegram_chat_omnia:latest}
     networks:
       - omnia
     environment:
@@ -10,7 +10,7 @@ services:
       APP_HOST: 0.0.0.0
       APP_PORT: "8067"
       DATABASE_PATH: /data/events.sqlite3
-      GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:?Configure GITHUB_WEBHOOK_SECRET in the Portainer stack}
+      GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:?Configure GITHUB_WEBHOOK_SECRET nas variáveis da Stack}
       GITHUB_REPOSITORY: ${GITHUB_REPOSITORY:-healthdevio/projeto-itia-dois}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       WEBHOOK_MAX_BODY_BYTES: ${WEBHOOK_MAX_BODY_BYTES:-1048576}
@@ -21,7 +21,7 @@ services:
       DASHBOARD_PUBLIC_URL: ${DASHBOARD_PUBLIC_URL:-http://localhost:8067}
     ports:
       - target: 8067
-        published: 8067
+        published: ${MONITOR_API_PORT:-8067}
         protocol: tcp
         mode: host
     volumes:
@@ -29,6 +29,12 @@ services:
     read_only: true
     tmpfs:
       - /tmp
+    stop_grace_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     healthcheck:
       test:
         [
@@ -40,13 +46,13 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
-      start_period: 10s
+      start_period: 20s
     deploy:
       mode: replicated
       replicas: 1
       placement:
         constraints:
-          - node.hostname == compute01
+          - node.hostname == ${MONITOR_NODE:-compute01}
       restart_policy:
         condition: any
         delay: 5s
@@ -54,23 +60,27 @@ services:
       update_config:
         parallelism: 1
         delay: 10s
-        failure_action: rollback
         order: stop-first
+        failure_action: rollback
+        monitor: 30s
       rollback_config:
         parallelism: 1
         delay: 5s
         order: stop-first
+      resources:
+        limits:
+          memory: 512M
 
   worker:
-    image: ghcr.io/aleczinho/monitor_telegram_chat_omnia:latest
+    image: ${MONITOR_IMAGE:-ghcr.io/aleczinho/monitor_telegram_chat_omnia:latest}
     networks:
       - omnia
     command: ["python", "-m", "app.worker"]
     environment:
       APP_ENV: production
       DATABASE_PATH: /data/events.sqlite3
-      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:?Configure TELEGRAM_BOT_TOKEN in the Portainer stack}
-      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:?Configure TELEGRAM_CHAT_ID in the Portainer stack}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:?Configure TELEGRAM_BOT_TOKEN nas variáveis da Stack}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:?Configure TELEGRAM_CHAT_ID nas variáveis da Stack}
       TELEGRAM_MESSAGE_THREAD_ID: ${TELEGRAM_MESSAGE_THREAD_ID:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       WORKER_POLL_INTERVAL_SECONDS: ${WORKER_POLL_INTERVAL_SECONDS:-1}
@@ -79,16 +89,21 @@ services:
       WORKER_RETRY_BASE_SECONDS: ${WORKER_RETRY_BASE_SECONDS:-2}
       DEDUP_RETENTION_DAYS: ${DEDUP_RETENTION_DAYS:-90}
       WORKER_HTTP_PORT: "8068"
-    ports:
-      - target: 8068
-        published: 8068
-        protocol: tcp
-        mode: host
+      AI_PROVIDER: ${AI_PROVIDER:-none}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_MAX_DIFF_BYTES: ${AI_MAX_DIFF_BYTES:-50000}
     volumes:
       - monitor_data:/data
     read_only: true
     tmpfs:
       - /tmp
+    stop_grace_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     healthcheck:
       test:
         [
@@ -100,13 +115,13 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
-      start_period: 10s
+      start_period: 20s
     deploy:
       mode: replicated
       replicas: 1
       placement:
         constraints:
-          - node.hostname == compute01
+          - node.hostname == ${MONITOR_NODE:-compute01}
       restart_policy:
         condition: any
         delay: 5s
@@ -114,18 +129,22 @@ services:
       update_config:
         parallelism: 1
         delay: 10s
-        failure_action: rollback
         order: stop-first
+        failure_action: rollback
+        monitor: 30s
       rollback_config:
         parallelism: 1
         delay: 5s
         order: stop-first
+      resources:
+        limits:
+          memory: 512M
 
 volumes:
   monitor_data:
     driver: local
 
 networks:
-  omnia:
+ saudehd_network:
     external: true
-    name: projeto-itia-2_omnia_net
+    name: saudehd_network
