@@ -6,6 +6,11 @@
       "runtimeExecutable": "C:/Users/Alec/Downloads/git-telegram-monitor/.venv/Scripts/python.exe",
       "runtimeArgs": ["-m", "http.server", "8098", "--directory", "preview"],
       "port": 8098
+    },
+    {
+      "name": "monitor-api",
+      "url": "http://127.0.0.1:8067",
+      "port": 8067
     }
   ]
 }
