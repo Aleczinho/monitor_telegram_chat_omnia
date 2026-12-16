@@ -12,6 +12,7 @@ class GitHubModel(BaseModel):
 
 class GitHubUser(GitHubModel):
     login: str
+    type: str | None = None
 
 
 class GitHubRepository(GitHubModel):
@@ -75,6 +76,7 @@ class WorkflowRunData(GitHubModel):
 
 class GitHubPayload(GitHubModel):
     repository: GitHubRepository
+    sender: GitHubUser | None = None
     action: str | None = None
     changes: dict[str, Any] = Field(default_factory=dict)
     pull_request: PullRequestData | None = None

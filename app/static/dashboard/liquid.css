@@ -103,7 +103,7 @@ a .icon,button .icon { color:inherit }
 }
 .liquid { border:0; background-color:#493596 }
 .liquid:hover { background-color:#6545b8 }
-aside.glass { position:fixed; inset:16px auto 16px 16px; width:var(--rail); display:flex; flex-direction:column; padding:20px 14px; overflow:auto; z-index:5; border-radius:22px }
+aside.glass { position:fixed; inset:16px auto 16px 16px; width:var(--rail); display:flex; flex-direction:column; padding:20px 14px; overflow:visible; z-index:5; border-radius:22px }
 .brand { margin:0 6px 12px; gap:6px; font-size:21px; letter-spacing:-.05em; font-weight:700; color:white }
 .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
 .brand img,.empty img { filter:drop-shadow(0 2px 12px #8361ff55) }
@@ -143,6 +143,7 @@ kbd { margin-left:auto; font-size:11px; padding:1px 6px; min-height:auto; border
 .metrics span { color:#d5d1e9; font-size:13px; gap:8px }
 .metrics .icon { color:var(--tone,var(--lavender)); width:16px }
 .metrics strong { display:block; margin-top:9px; font-size:clamp(26px,2.2vw,38px); letter-spacing:-.045em; line-height:1.15; color:var(--tone,white) }
+.metrics small { display:block; margin-top:4px; color:var(--muted); font-size:11px; line-height:1.25 }
 .metrics a:hover span { text-decoration:underline; text-underline-offset:4px }
 .layout { display:grid; grid-template-columns:minmax(0,1.9fr) minmax(310px,1fr); gap:var(--gap); align-items:start }
 .panel { padding:var(--pad); min-width:0 }
@@ -264,11 +265,11 @@ summary { color:var(--lavender); cursor:pointer }
   .graph:not(.week) .sample:nth-of-type(even):not(:last-child) .date,.graph:not(.week) .sample:nth-of-type(13) .date { display:none }
   .peak { font-size:10px }
 }
-@media (max-width:1023px) {
+@media (max-width:1023px), (max-height:660px) {
   .workspace { margin:0; padding:0 18px 28px }
   aside.glass { position:relative; inset:auto; width:auto; margin:12px 18px; padding:12px; overflow:visible }
   .brand { margin:0 4px 10px; width:fit-content }
-  aside nav { display:flex; gap:4px; overflow-x:auto; scrollbar-width:thin; padding:4px }
+  aside nav { display:flex; gap:4px; flex-wrap:wrap; padding:4px }
   aside nav a:not(.brand) { flex:none; margin:0; gap:7px; font-size:13px }
   aside small,footer { display:none }
   .utilities { display:flex; justify-content:center; gap:20px; color:var(--muted); font-size:12px; margin-top:24px }

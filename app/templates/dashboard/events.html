@@ -23,6 +23,19 @@
       <option value="{{ key }}" {% if filters.severity == key %}selected{% endif %}>{{ text }}</option>
     {% endfor %}
   </select></label>
+  <label>Quem<select name="actor_kind">
+    <option value="">Pessoas e bots</option>
+    <option value="human" {% if filters.actor_kind == 'human' %}selected{% endif %}>Pessoas</option>
+    <option value="bot" {% if filters.actor_kind == 'bot' %}selected{% endif %}>Bots</option>
+  </select></label>
+  <label>Responsável pela ação<input type="search" name="actor" maxlength="80" placeholder="Login" value="{{ filters.actor }}"></label>
+  <label>Autor da PR<input type="search" name="pr_author" maxlength="80" placeholder="Login" value="{{ filters.pr_author }}"></label>
+  <label>Ação<select name="action">
+    <option value="">Todas</option>
+    {% for key,label in actions.items() %}
+      <option value="{{ key }}" {% if filters.action == key %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select></label>
   <label>Tipo<select name="event_type">
     <option value="">Todos</option>
     {% for t in event_type_options %}
@@ -41,6 +54,6 @@
   {% else %}
     {{ empty('Nenhum evento corresponde aos filtros.' if filters.values()|select|list else 'Nenhum evento nesta página.') }}
   {% endif %}
-  {{ pagination('/dashboard/events?' ~ (filters|urlencode),page,pages) }}
+    {{ pagination('/dashboard/events?' ~ (pagination_filters|urlencode),page,pages) }}
 </section>
 {% endblock %}

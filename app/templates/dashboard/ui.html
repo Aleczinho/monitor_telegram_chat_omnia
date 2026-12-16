@@ -52,7 +52,11 @@
       <span class="tile">{{ icon('package' if update else e.event_type if e.event_type in ['pull_request','workflow_run'] else 'events') }}</span>
       <div class="subject">
         {% if update %}{{ version(update) }}<div class="meta">{{ e.title }}</div>{% else %}<strong>{{ e.title or event_label(e.event_type) }}</strong>{% endif %}
-        <div class="meta">{{ event_label(e.event_type) }} · <code>{{ e.repository or '—' }}</code>{% if e.action %} · {{ e.action }}{% endif %}</div>
+        <div class="meta">{{ event_label(e.event_type) }} · <code>{{ e.repository or '—' }}</code></div>
+        <div class="meta">{{ actions.get(e.action, e.action or 'Atividade') }}
+          {% if e.actor %}por <b>@{{ e.actor }}</b>{% if e.actor_is_bot %} · Bot{% endif %}{% else %}· Responsável desconhecido{% endif %}
+          {% if e.pr_author and e.pr_author != e.actor %} · PR de @{{ e.pr_author }}{% endif %}
+        </div>
       </div>
       <div class="states">{{ badge(e.severity) }}</div>
       <span class="time" title="{{ format_datetime(e.received_at) }}">{{ format_datetime(e.received_at) }}</span>

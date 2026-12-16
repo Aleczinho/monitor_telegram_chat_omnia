@@ -19,15 +19,16 @@
 </div>
 <section class="glass metrics" aria-label="Indicadores">
   <div class="ribbon" aria-hidden="true"></div>
-  {% for glyph,label,value,url in [
-    ('repo','Repositórios com eventos',kpis.repositories,'/dashboard/repositories'),
-    ('clock','Hoje · UTC',kpis.events_today,'#atividade'),
-    ('events','Histórico',kpis.total_events,'/dashboard/events'),
-    ('alert','Alertas',kpis.alerts,'#severidade'),
+  {% for glyph,label,description,value,url in [
+    ('repo','Repositórios', 'com pelo menos 1 evento', kpis.repositories,'/dashboard/repositories'),
+    ('pull_request','Eventos de PR', 'uma PR pode gerar vários eventos', kpis.pull_requests,'/dashboard/events?event_type=pull_request'),
+    ('events','Eventos recebidos', 'todo o histórico, incluindo PRs', kpis.total_events,'/dashboard/events'),
+    ('alert','Alertas', 'alta ou crítica', kpis.alerts,'#severidade'),
   ] %}
     <a href="{{ url }}" {% if glyph == 'alert' %}title="Severidade alta ou crítica"{% endif %}
        class="{{ 'critical' if value and glyph == 'alert' else '' }}">
-      <span>{{ icon(glyph) }}{{ label }}</span><strong data-metric="{{ glyph }}">{{ value }}</strong>
+      <span>{{ icon(glyph) }}{{ label }}</span><strong data-metric="{{ glyph }}">{{ "{:,}".format(value).replace(",", ".") }}</strong>
+      <small>{{ description }}</small>
     </a>
   {% endfor %}
 </section>
@@ -55,7 +56,8 @@
     </div>
   </section>
   <section class="glass panel">
-    <h2>Tipos de evento</h2>
+    <h2>O que compõe o histórico</h2>
+    <p>Cada evento corresponde a uma entrega do GitHub.</p>
     {{ distribution(event_types,'event_type') }}
     <h2 id="severidade">Severidade</h2>
     <p>Alertas incluem eventos de severidade alta ou crítica.</p>

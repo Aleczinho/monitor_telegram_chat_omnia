@@ -13,7 +13,9 @@
     {% if event.event_type == 'pull_request' %}{{ version(dependency_update(event.title)) }}{% endif %}
     <dl>
       <dt>Repositório</dt><dd><code>{{ event.repository or '—' }}</code></dd>
-      <dt>Ação</dt><dd><code>{{ event.action or '—' }}</code></dd>
+      <dt>Ação</dt><dd>{{ actions.get(event.action, event.action or '—') }}</dd>
+      <dt>Responsável</dt><dd>{{ event.actor or 'Desconhecido' }}{% if event.actor_is_bot %} · Bot{% endif %}</dd>
+      {% if event.pr_author %}<dt>Autor da PR</dt><dd>{{ event.pr_author }}</dd>{% endif %}
       <dt>Severidade</dt><dd>{{ badge(event.severity) }}</dd>
       <dt>Recebido</dt><dd>{{ format_datetime(event.received_at) }}</dd>
       <dt>Delivery ID</dt><dd><code>{{ event.delivery_id }}</code></dd>

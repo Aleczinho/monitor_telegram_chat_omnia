@@ -5,6 +5,29 @@ import uuid
 from tests.conftest import DELIVERY_ID, json_body, signed_headers
 
 
+def test_dashboard_distinguishes_author_actor_and_unknown(client, pull_request_payload):
+    payload = pull_request_payload
+    for action, sender in [
+        ("opened", {"login": "dev-alice", "type": "User"}),
+        ("closed", {"login": "helper[bot]", "type": "Bot"}),
+        ("edited", None),
+    ]:
+        payload.update(action=action, sender=sender)
+        body = json_body(payload)
+        response = client.post(
+            "/webhooks/github", content=body, headers=signed_headers(body, "pull_request")
+        )
+        assert response.status_code == 202
+    assert client.get("/api/events?actor_kind=human").json()["total"] == 1
+    query = "?actor_kind=bot&action=closed&pr_author=DEV-ALICE"
+    result = client.get("/api/events" + query).json()
+    assert result["total"] == 1
+    assert result["items"][0]["actor"] == "helper[bot]"
+    page = client.get("/dashboard/events" + query).text
+    assert "Fechamento" in page and "@helper[bot]" in page and "PR de @dev-alice" in page
+    assert "Eventos de PR" in client.get("/dashboard").text
+
+
 def test_valid_pull_request_webhook_is_queued(client, pull_request_payload):
     body = json_body(pull_request_payload)
     response = client.post(

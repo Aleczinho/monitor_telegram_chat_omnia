@@ -20,6 +20,19 @@ from app.queue_store import QueueStore
 _TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
 templates = Jinja2Templates(directory=str(_TEMPLATES_DIR))
 templates.env.globals.update(
+    actions={
+        "opened": "Abertura",
+        "reopened": "Reabertura",
+        "closed": "Fechamento",
+        "merged": "Merge",
+        "synchronize": "Novos commits",
+        "edited": "Edição",
+        "ready_for_review": "Pronta para revisão",
+        "converted_to_draft": "Rascunho",
+        "submitted": "Revisão enviada",
+        "created": "Criação",
+        "completed": "Conclusão",
+    },
     event_label=presenters.event_label,
     dependency_update=presenters.dependency_update,
     event_icon=presenters.event_icon,
@@ -75,6 +88,9 @@ def _event_view(row: dict[str, Any]) -> dict[str, Any]:
         "repository": row.get("repository", ""),
         "title": _clip(row.get("title", ""), 160),
         "action": row.get("action", ""),
+        "actor": row.get("actor", ""),
+        "pr_author": row.get("pr_author", ""),
+        "actor_is_bot": bool(row.get("actor_is_bot", False)),
         "received_at": row.get("received_at"),
         "sent_at": row.get("sent_at"),
         "attempts": row.get("attempts", 0),
@@ -112,6 +128,7 @@ async def overview(request: Request) -> Response:
         "events_today": daily[-1]["count"] if daily else 0,
         "alerts": severities.get("critical", 0) + severities.get("high", 0),
         "total_events": sum(event_types.values()),
+        "pull_requests": event_types.get("pull_request", 0),
     }
 
     response = templates.TemplateResponse(
@@ -219,6 +236,10 @@ async def events_page(
     q: str | None = None,
     page: str | None = None,
     repository: str | None = None,
+    actor: str | None = None,
+    actor_kind: str | None = None,
+    action: str | None = None,
+    pr_author: str | None = None,
 ) -> Response:
     settings = _settings(request)
     if not settings.dashboard_enabled:
@@ -233,6 +254,8 @@ async def events_page(
     severity_filter = severity if severity in _VALID_SEVERITY else None
     type_filter = event_type if event_type else None
     search = _clean_search(q)
+    actor_filter = _clean_search(actor)
+    bot_filter = True if actor_kind == "bot" else False if actor_kind == "human" else None
 
     rows, total = await queue.list_events(
         limit=page_size,
@@ -242,8 +265,23 @@ async def events_page(
         severity=severity_filter,
         search=search,
         repository=repository or None,
+        actor=actor_filter,
+        actor_is_bot=bot_filter,
+        action=action,
+        pr_author=_clean_search(pr_author),
     )
     pages = max(1, (total + page_size - 1) // page_size)
+    filter_values = {
+        "status": status_filter or "",
+        "event_type": type_filter or "",
+        "severity": severity_filter or "",
+        "repository": repository or "",
+        "q": search or "",
+        "actor": actor_filter or "",
+        "actor_kind": actor_kind or "",
+        "action": action or "",
+        "pr_author": _clean_search(pr_author) or "",
+    }
 
     return templates.TemplateResponse(
         request,
@@ -255,13 +293,8 @@ async def events_page(
             "page": current_page,
             "pages": pages,
             "page_size": page_size,
-            "filters": {
-                "status": status_filter or "",
-                "event_type": type_filter or "",
-                "severity": severity_filter or "",
-                "repository": repository or "",
-                "q": search or "",
-            },
+            "filters": filter_values,
+            "pagination_filters": {key: value for key, value in filter_values.items() if value},
             "event_type_options": sorted((await queue.event_type_counts()).keys()),
         },
     )
@@ -321,6 +354,10 @@ async def api_events(
     event_type: str | None = Query(default=None),
     severity: str | None = Query(default=None),
     q: str | None = Query(default=None),
+    actor: str | None = Query(default=None),
+    actor_kind: str | None = Query(default=None),
+    action: str | None = None,
+    pr_author: str | None = None,
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
 ) -> Response:
@@ -338,6 +375,10 @@ async def api_events(
         event_type=event_type,
         severity=severity if severity in _VALID_SEVERITY else None,
         search=_clean_search(q),
+        actor=_clean_search(actor),
+        action=action,
+        pr_author=_clean_search(pr_author),
+        actor_is_bot=True if actor_kind == "bot" else False if actor_kind == "human" else None,
     )
     return JSONResponse(
         {"total": total, "limit": limit, "offset": offset, "items": [_event_view(r) for r in rows]}

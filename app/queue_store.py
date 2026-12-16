@@ -68,6 +68,8 @@ class QueueStore:
                     repository TEXT NOT NULL DEFAULT '',
                     title TEXT NOT NULL DEFAULT '',
                     action TEXT NOT NULL DEFAULT '',
+                    actor TEXT NOT NULL DEFAULT '',
+                    actor_is_bot INTEGER NOT NULL DEFAULT 0,
                     text_plain TEXT NOT NULL DEFAULT '',
                     received_at REAL NOT NULL,
                     available_at REAL NOT NULL,
@@ -89,6 +91,7 @@ class QueueStore:
                     ON webhook_events(received_at);
                 """
             )
+            await connection.execute("BEGIN IMMEDIATE")
             await self._migrate(connection)
             await connection.commit()
 
@@ -105,11 +108,15 @@ class QueueStore:
             await connection.execute(
                 "ALTER TABLE webhook_events ADD COLUMN buttons TEXT NOT NULL DEFAULT '[]'"
             )
-        for column in ("repository", "title", "action", "text_plain"):
+        for column in ("repository", "title", "action", "text_plain", "actor", "pr_author"):
             if column not in existing:
                 await connection.execute(
                     f"ALTER TABLE webhook_events ADD COLUMN {column} TEXT NOT NULL DEFAULT ''"
                 )
+        if "actor_is_bot" not in existing:
+            await connection.execute(
+                "ALTER TABLE webhook_events ADD COLUMN actor_is_bot INTEGER NOT NULL DEFAULT 0"
+            )
 
     async def check_ready(self) -> None:
         async with self._connection() as connection:
@@ -128,6 +135,9 @@ class QueueStore:
         title: str = "",
         action: str = "",
         text_plain: str = "",
+        actor: str = "",
+        actor_is_bot: bool = False,
+        pr_author: str = "",
     ) -> EnqueueResult:
         now = time.time()
         status: QueueStatus = "pending" if message_html is not None else "ignored"
@@ -137,9 +147,9 @@ class QueueStore:
                 """
                 INSERT OR IGNORE INTO webhook_events (
                     delivery_id, body_digest, event_type, status, message_html,
-                    severity, buttons, repository, title, action, text_plain,
-                    received_at, available_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    severity, buttons, repository, title, action, actor, actor_is_bot, text_plain,
+                    received_at, available_at, pr_author
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     delivery_id,
@@ -152,9 +162,12 @@ class QueueStore:
                     repository,
                     title,
                     action,
+                    actor,
+                    1 if actor_is_bot else 0,
                     text_plain,
                     now,
                     now,
+                    pr_author,
                 ),
             )
             await connection.commit()
@@ -297,7 +310,7 @@ class QueueStore:
     # ------------------------------------------------------------------
     _LIST_COLUMNS = (
         "delivery_id, event_type, status, severity, repository, title, action, "
-        "message_html, received_at, sent_at, attempts, last_error"
+        "actor, actor_is_bot, pr_author, message_html, received_at, sent_at, attempts, last_error"
     )
 
     async def list_events(
@@ -310,6 +323,10 @@ class QueueStore:
         search: str | None = None,
         notifications_only: bool = False,
         repository: str | None = None,
+        actor: str | None = None,
+        actor_is_bot: bool | None = None,
+        action: str | None = None,
+        pr_author: str | None = None,
     ) -> tuple[list[dict[str, object]], int]:
         where: list[str] = []
         params: list[object] = []
@@ -327,6 +344,18 @@ class QueueStore:
         if severity:
             where.append("severity = ?")
             params.append(severity)
+        if action:
+            where.append("action = ?")
+            params.append(action)
+        if pr_author:
+            where.append("pr_author = ? COLLATE NOCASE")
+            params.append(pr_author)
+        if actor:
+            where.append("actor = ? COLLATE NOCASE")
+            params.append(actor)
+        if actor_is_bot is not None:
+            where.append("actor != '' AND actor_is_bot = ?")
+            params.append(1 if actor_is_bot else 0)
         if search:
             where.append("(title LIKE ? OR repository LIKE ? OR text_plain LIKE ?)")
             like = f"%{search}%"
@@ -360,7 +389,7 @@ class QueueStore:
                 """
                 SELECT delivery_id, event_type, status, severity, repository, title,
                        action, message_html, buttons, received_at, sent_at, attempts,
-                       last_error, available_at, lease_until
+                       actor, actor_is_bot, pr_author, last_error, available_at, lease_until
                 FROM webhook_events
                 WHERE delivery_id = ?
                 """,

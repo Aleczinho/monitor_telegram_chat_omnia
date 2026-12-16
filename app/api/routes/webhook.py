@@ -91,6 +91,15 @@ async def receive_github_webhook(request: Request) -> dict[str, str]:
         )
         raise HTTPException(status_code=403, detail="Repository is not allowed")
 
+    pr = payload.pull_request
+    actor = payload.sender
+    action = payload.action or ""
+    if event_type == "pull_request" and pr:
+        if action == "opened":
+            actor = actor or pr.user
+        elif action == "closed" and pr.merged:
+            action = "merged"
+            actor = pr.merged_by or actor
     notification = build_notification(event_type, payload, settings.dashboard_public_url)
     message = notification.text if notification is not None else None
     severity = notification.severity if notification is not None else "info"
@@ -109,7 +118,12 @@ async def receive_github_webhook(request: Request) -> dict[str, str]:
             buttons,
             repository=payload.repository.full_name,
             title=extract_title(payload),
-            action=payload.action or "",
+            action=action,
+            pr_author=pr.user.login if pr and pr.user else "",
+            actor=actor.login if actor else "",
+            actor_is_bot=bool(
+                actor and ((actor.type or "").lower() == "bot" or actor.login.endswith("[bot]"))
+            ),
             text_plain=strip_html(message) if message is not None else "",
         )
     except (aiosqlite.Error, OSError, sqlite3.Error) as exc:
