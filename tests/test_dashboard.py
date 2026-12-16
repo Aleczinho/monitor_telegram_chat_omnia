@@ -36,7 +36,10 @@ def _seed(app, settings):
             "workflow_run",
             "<b>WF</b>",
             "critical",
-            [],
+            [
+                {"text": "Dashboard", "url": "https://old.example/dashboard/events"},
+                {"text": "Ver execução", "url": f"https://github.com/{REPO}/actions/runs/1"},
+            ],
             repository=REPO,
             title="CI",
             action="completed",
@@ -118,6 +121,32 @@ def test_api_overview_and_events(settings):
         assert detail["buttons"][0]["text"] == "Abrir PR"
     finally:
         client.__exit__(None, None, None)
+
+
+def test_workflow_links_and_telegram_menu(settings):
+    _app, client = _client(settings)
+    try:
+        page = client.get("/dashboard/events/d-wf")
+        assert page.status_code == 200
+        assert "old.example" not in page.text
+        assert f"https://github.com/{REPO}/actions/runs/1" in page.text
+        assert 'href="https://t.me/ChatOmniaBot"' in page.text
+        assert "Adicionar bot" in page.text
+    finally:
+        client.__exit__(None, None, None)
+
+
+def test_telegram_menu_username(settings):
+    for username in ("@CustomBot", ""):
+        settings.telegram_bot_username = Settings(
+            _env_file=None, telegram_bot_username=username
+        ).telegram_bot_username
+        with TestClient(create_app(settings)) as client:
+            page = client.get("/dashboard")
+            assert page.status_code == 200
+            assert ("Adicionar bot" in page.text) == bool(username)
+            if username:
+                assert 'href="https://t.me/CustomBot"' in page.text
 
 
 def test_event_detail_page_shows_message(settings):

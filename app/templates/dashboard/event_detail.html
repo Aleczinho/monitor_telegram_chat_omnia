@@ -28,7 +28,7 @@
     {% endif %}
 
     <div class="actions">
-      {% for b in event.buttons %}
+      {% for b in event.buttons if b.text != 'Dashboard' %}
         <a class="btn" href="{{ b.url }}" rel="noopener noreferrer" target="_blank">{{ b.text }} {{ icon('external') }}</a>
       {% endfor %}
     </div>
