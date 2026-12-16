@@ -18,7 +18,8 @@ services:
       DASHBOARD_USERNAME: ${DASHBOARD_USERNAME:-}
       DASHBOARD_PASSWORD: ${DASHBOARD_PASSWORD:-}
       DASHBOARD_PAGE_SIZE: ${DASHBOARD_PAGE_SIZE:-25}
-      DASHBOARD_PUBLIC_URL: ${DASHBOARD_PUBLIC_URL:-http://telegram-monitor.cloud.grupopw2c.com.br/}
+      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME-ChatOmniaBot}
+      DASHBOARD_PUBLIC_URL: ${DASHBOARD_PUBLIC_URL:-https://telegram-monitor.cloud.grupopw2c.com.br/}
     ports:
       - target: 8067
         published: ${MONITOR_API_PORT:-8067}

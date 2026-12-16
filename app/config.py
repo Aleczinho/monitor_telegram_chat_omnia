@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     github_repository: str = "healthdevio/projeto-itia-dois"
 
     telegram_bot_token: SecretStr | None = None
+    telegram_bot_username: str | None = "ChatOmniaBot"
     telegram_chat_id: str | None = None
     telegram_message_thread_id: int | None = None
 
@@ -81,6 +82,16 @@ class Settings(BaseSettings):
 
     def dashboard_auth_required(self) -> bool:
         return self.dashboard_username is not None and self.dashboard_password is not None
+
+    @field_validator("telegram_bot_username")
+    @classmethod
+    def normalize_bot_username(cls, value: str | None) -> str | None:
+        username = (value or "").strip().removeprefix("@")
+        if not username:
+            return None
+        if not re.fullmatch(r"[a-zA-Z0-9_]{5,32}", username):
+            raise ValueError("Invalid Telegram bot username")
+        return username
 
     @field_validator("telegram_chat_id")
     @classmethod

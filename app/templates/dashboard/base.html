@@ -33,6 +33,11 @@
       {% if loop.first %}<small>Monitoramento</small>{% elif key == 'repo' %}<small>GitHub</small>{% elif key == 'send' %}<small>Telegram</small>{% endif %}
       <a href="{{ url }}" {% if key == active %}aria-current="page"{% endif %}>{{ icon(key) }}{{ label }}</a>
     {% endfor %}
+    {% set bot = request.app.state.settings.telegram_bot_username %}
+    {% if bot %}
+      <a href="https://t.me/{{ bot }}" target="_blank" rel="noopener noreferrer"
+         title="Abrir @{{ bot }} no Telegram">{{ icon('user-plus') }}Adicionar bot {{ icon('external') }}</a>
+    {% endif %}
   </nav>
   <footer>
     <a href="/metrics">{{ icon('chart') }}Métricas {{ icon('external') }}</a>
