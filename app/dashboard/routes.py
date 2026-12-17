@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import time
 import unicodedata
+from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
@@ -18,8 +19,16 @@ from app.formatting import strip_html
 from app.queue_store import QueueStore
 
 _TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
+_ASSETS_DIR = _TEMPLATES_DIR.parent / "static" / "dashboard"
+# Compute once per process so cached files are reused only while their contents match.
+_ASSET_URLS = {
+    path.name: f"/dashboard/assets/{path.name}?v={sha256(path.read_bytes()).hexdigest()[:16]}"
+    for path in _ASSETS_DIR.iterdir()
+    if path.is_file() and path.suffix in {".css", ".js", ".svg"}
+}
 templates = Jinja2Templates(directory=str(_TEMPLATES_DIR))
 templates.env.globals.update(
+    assets=_ASSET_URLS,
     actions={
         "opened": "Abertura",
         "reopened": "Reabertura",

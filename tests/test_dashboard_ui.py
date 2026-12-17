@@ -1,6 +1,7 @@
 """Regression coverage for the server-rendered dashboard."""
 
 import asyncio
+import hashlib
 from xml.etree import ElementTree
 
 from app.dashboard.presenters import dependency_update
@@ -13,10 +14,19 @@ def test_dashboard_assets_and_empty_chart(client):
     assert response.text.count('data-count="0"') == 14
     assert response.text.count('style="height:0.0%"') == 14
     assert "Nenhum evento recebido ainda" in response.text
-    for asset in ("liquid.css", "dashboard.js", "appearance.js", "omnia.svg", "favicon.svg"):
+    for asset in (
+        "liquid.css",
+        "dashboard.js",
+        "appearance.js",
+        "omnia.svg",
+        "favicon.svg",
+        "aurora.svg",
+    ):
         path = "/dashboard/assets/" + asset
-        assert path in response.text
-        resource = client.get(path)
+        digest = hashlib.sha256(client.get(path).content).hexdigest()[:16]
+        url = f"{path}?v={digest}"
+        assert url in response.text
+        resource = client.get(url)
         assert resource.status_code == 200
         if asset.endswith(".svg"):
             ElementTree.fromstring(resource.content)

@@ -15,7 +15,7 @@
   --rail:226px; --fixed:5; --sticky:4; --overlay:10;
   --fast:130ms; --normal:190ms; --slow:280ms; --ease:cubic-bezier(.2,.8,.2,1);
   --intensity:24%; --blur:6px; --shade:92%; --saturation:85%; --opacity:87%;
-  --wallpaper:url(aurora.svg); --frost:blur(16px) saturate(115%);
+  --wallpaper:var(--default-wallpaper); --frost:blur(16px) saturate(115%);
   --hover:color-mix(in srgb,var(--text) 7%,transparent);
   --selection:color-mix(in srgb,var(--primary) 16%,var(--surface));
   --edge:1px solid var(--line); --inset:inset 0 1px var(--reflection);

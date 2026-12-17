@@ -70,7 +70,7 @@
 {% endmacro %}
 
 {% macro empty(message) %}
-<div class="empty"><img src="/dashboard/assets/omnia.svg" alt="" width="32" height="32">{{ message }}</div>
+<div class="empty"><img src="{{ assets['omnia.svg'] }}" alt="" width="32" height="32">{{ message }}</div>
 {% endmacro %}
 
 {% macro pagination(base,page,pages) %}
