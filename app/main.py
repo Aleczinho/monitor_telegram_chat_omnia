@@ -1,4 +1,5 @@
 import logging
+import os
 import sqlite3
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -80,6 +81,10 @@ def create_app(
             )
         return JSONResponse(
             status_code=200,
+            headers={
+                "X-Monitor-Revision": os.getenv("MONITOR_REVISION", "local"),
+                "Cache-Control": "no-store",
+            },
             content={"status": "ready", "dependencies": {"sqlite": "ok"}},
         )
 

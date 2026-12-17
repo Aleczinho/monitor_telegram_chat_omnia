@@ -12,7 +12,12 @@ on:
       - Dockerfile
       - .dockerignore
       - .github/workflows/publish-container.yml
+      - .github/scripts/deploy-swarm.sh
   workflow_dispatch:
+
+concurrency:
+  group: publish-container-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -53,8 +58,29 @@ jobs:
         with:
           context: .
           platforms: linux/amd64,linux/arm64
+          build-args: MONITOR_REVISION=${{ github.sha }}
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  deploy:
+    name: Deploy to Portainer
+    needs: publish
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    environment: production
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Update Swarm services and verify API revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PORTAINER_API_WEBHOOK: ${{ secrets.PORTAINER_API_WEBHOOK }}
+          PORTAINER_WORKER_WEBHOOK: ${{ secrets.PORTAINER_WORKER_WEBHOOK }}
+        run: bash .github/scripts/deploy-swarm.sh

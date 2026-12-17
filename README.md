@@ -183,6 +183,19 @@ A stack usa a imagem pública publicada pelo workflow `.github/workflows/publish
 
 O valor de `MONITOR_NODE` deve corresponder exatamente a um nó do Swarm (`docker node ls`), e a porta publicada precisa estar livre nele. O arquivo `docker-compose.yml` continua sendo o caminho de execução local/Docker Compose; não o use como Stack Swarm.
 
+### Atualização automática dos serviços Swarm
+
+Após publicar a imagem de `main`, o job **Deploy to Portainer** solicita a atualização da API com a tag `sha-<7 primeiros caracteres do commit>`. Ele consulta `/health/ready` no domínio do monitor e só atualiza o worker quando a API responde com a revisão esperada em `X-Monitor-Revision`. A branch `develop` apenas publica imagens.
+
+Configuração única para o ambiente atual:
+
+1. No Portainer, em **Services**, abra o serviço da API e habilite **Service webhook**. Copie o link HTTPS sem acrescentar parâmetros. Salve a alteração no serviço, se solicitado. Repita no serviço do worker. Use os webhooks dos serviços individuais, não o webhook de Git da stack.
+2. No GitHub, entre em **Settings → Environments** e crie ou abra `production`. Restrinja as branches de implantação a `main`. Em **Environment secrets**, salve cada URL completa como `PORTAINER_API_WEBHOOK` e `PORTAINER_WORKER_WEBHOOK`, respectivamente. Trate essas URLs como senhas. O runner precisa alcançar o Portainer via HTTPS com certificado válido.
+3. Confirme que ambos os serviços usam o repositório de imagens `ghcr.io/aleczinho/monitor_telegram_chat_omnia`. O webhook troca a tag em execução. Ele não edita o YAML nem o valor de `MONITOR_IMAGE` salvo na stack. Se reimplantar a stack manualmente, evite uma tag antiga nessa variável.
+4. Após o merge, acompanhe **Actions → Publish container image → Deploy to Portainer**. Se a imagem já tiver sido publicada sem os secrets, configure-os e execute **Run workflow** na `main`. Para recuperação, também é possível reexecutar o job com falha na revisão atual.
+
+Se faltar um dos links, a publicação continua disponível e o job de deploy falha antes de chamar o Portainer. Se a API não ficar pronta, o worker permanece na versão anterior. Se o webhook do worker falhar, a API já pode estar atualizada. O aceite pelo Portainer não confirma a saúde do worker. Confira as tarefas em **Services**. Alterações no YAML ou nas variáveis da stack continuam exigindo atualização no Portainer.
+
 ## Implantação em Linux/Oracle Cloud
 
 - Configure DNS e HTTPS em um proxy reverso (por exemplo, Nginx ou Caddy) apontando para `127.0.0.1:8067`.
