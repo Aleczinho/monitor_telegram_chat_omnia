@@ -17,6 +17,9 @@ RUN pip install . \
 
 USER 10001:10001
 
+ARG MONITOR_REVISION=local
+ENV MONITOR_REVISION=${MONITOR_REVISION}
+
 EXPOSE 8067
 
 CMD ["python", "-m", "app"]

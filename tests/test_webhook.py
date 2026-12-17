@@ -169,10 +169,14 @@ def test_database_failure_returns_503(client, pull_request_payload, monkeypatch)
     assert response.status_code == 503
 
 
-def test_health_endpoints_do_not_require_telegram_reachability(client):
+def test_health_endpoints_do_not_require_telegram_reachability(client, monkeypatch):
+    monkeypatch.setenv("MONITOR_REVISION", "a" * 40)
     assert client.get("/").status_code == 200
     assert client.get("/health").json() == {"status": "ok"}
-    assert client.get("/health/ready").json() == {
+    ready = client.get("/health/ready")
+    assert ready.headers["x-monitor-revision"] == "a" * 40
+    assert ready.headers["cache-control"] == "no-store"
+    assert ready.json() == {
         "status": "ready",
         "dependencies": {"sqlite": "ok"},
     }
