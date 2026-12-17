@@ -2,7 +2,7 @@ services:
   api:
     build: .
     environment:
-      APP_ENV: production
+      APP_ENV: ${APP_ENV:-production}
       APP_HOST: 0.0.0.0
       APP_PORT: "8067"
       DATABASE_PATH: /data/events.sqlite3
@@ -10,12 +10,13 @@ services:
       GITHUB_REPOSITORY: ${GITHUB_REPOSITORY:-healthdevio/projeto-itia-dois}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       WEBHOOK_MAX_BODY_BYTES: ${WEBHOOK_MAX_BODY_BYTES:-1048576}
+      DEDUP_RETENTION_DAYS: ${DEDUP_RETENTION_DAYS:-90}
       DASHBOARD_ENABLED: ${DASHBOARD_ENABLED:-true}
       DASHBOARD_USERNAME: ${DASHBOARD_USERNAME:-}
       DASHBOARD_PASSWORD: ${DASHBOARD_PASSWORD:-}
       DASHBOARD_PAGE_SIZE: ${DASHBOARD_PAGE_SIZE:-25}
-      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME-ChatOmniaBot}
       DASHBOARD_PUBLIC_URL: ${DASHBOARD_PUBLIC_URL:-http://localhost:8067}
+      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME-ChatOmniaBot}
     ports:
       - "127.0.0.1:8067:8067"
     volumes:
@@ -24,6 +25,7 @@ services:
     tmpfs:
       - /tmp
     restart: unless-stopped
+    stop_grace_period: 20s
     healthcheck:
       test:
         [
@@ -41,7 +43,7 @@ services:
     build: .
     command: ["python", "-m", "app.worker"]
     environment:
-      APP_ENV: production
+      APP_ENV: ${APP_ENV:-production}
       DATABASE_PATH: /data/events.sqlite3
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:?Configure TELEGRAM_BOT_TOKEN in .env}
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:?Configure TELEGRAM_CHAT_ID in .env}
@@ -52,7 +54,12 @@ services:
       WORKER_MAX_ATTEMPTS: ${WORKER_MAX_ATTEMPTS:-8}
       WORKER_RETRY_BASE_SECONDS: ${WORKER_RETRY_BASE_SECONDS:-2}
       DEDUP_RETENTION_DAYS: ${DEDUP_RETENTION_DAYS:-90}
+      WORKER_HTTP_HOST: 0.0.0.0
       WORKER_HTTP_PORT: "8068"
+      AI_PROVIDER: ${AI_PROVIDER:-none}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_MAX_DIFF_BYTES: ${AI_MAX_DIFF_BYTES:-50000}
     ports:
       - "127.0.0.1:8068:8068"
     volumes:
@@ -61,6 +68,7 @@ services:
     tmpfs:
       - /tmp
     restart: unless-stopped
+    stop_grace_period: 30s
     healthcheck:
       test:
         [
