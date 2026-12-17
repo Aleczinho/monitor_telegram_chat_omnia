@@ -26,7 +26,7 @@ function setupCommands() {
   }
 
   function open() {
-    if (dialog.open) return;
+    if (document.querySelector('dialog[open]')) return;
     opener = document.activeElement;
     input.value = '';
     dialog.showModal();
@@ -87,23 +87,41 @@ function setupChart() {
   }
 }
 
-function setupLighting() {
-  const effects = matchMedia('(hover:hover) and (pointer:fine) and (min-width:1024px) and (prefers-reduced-motion:no-preference)');
-  document.addEventListener('visibilitychange', () => {
-    document.body.classList.toggle('paused', document.hidden);
-  });
-  for (const panel of document.querySelectorAll('.metrics,.shine')) {
-    let frame;
-    panel.addEventListener('pointermove', event => {
-      if (!effects.matches || frame) return;
-      frame = requestAnimationFrame(() => {
-        frame = null;
-        const rect = panel.getBoundingClientRect();
-        panel.style.setProperty('--x', event.clientX - rect.left + 'px');
-        panel.style.setProperty('--y', event.clientY - rect.top + 'px');
-      });
-    });
+function setupNavigation() {
+  const toggle = document.querySelector('.rail-toggle');
+  const narrow = matchMedia('(max-width:1023px), (max-height:660px)');
+  const key = 'omnia:compact-menu';
+  let compact = false;
+  let mobileOpen = false;
+  function render() {
+    const expanded = narrow.matches ? mobileOpen : !compact;
+    document.body.classList.toggle('compact', compact);
+    toggle.setAttribute('aria-expanded', String(expanded));
+    toggle.setAttribute('aria-label', expanded ? 'Recolher menu' : 'Expandir menu');
   }
+  try {
+    compact = localStorage.getItem(key) === 'true';
+  } catch {
+    // Storage is optional.
+  }
+  render();
+  narrow.addEventListener('change', render);
+  toggle.hidden = false;
+  toggle.addEventListener('click', () => {
+    if (narrow.matches) {
+      mobileOpen = !mobileOpen;
+      render();
+      return;
+    }
+    compact = !compact;
+    document.body.classList.add('resizing');
+    render();
+    try {
+      localStorage.setItem(key, String(compact));
+    } catch {
+      // The menu also works when storage is disabled.
+    }
+  });
 }
 
 function setupMetrics() {
@@ -127,7 +145,39 @@ function setupMetrics() {
   }
 }
 
+function setupFilters() {
+  const toggle = document.querySelector('.more-filters');
+  if (!toggle) return;
+  const fields = document.querySelector('#extra-filters');
+  const narrow = matchMedia('(max-width:760px)');
+  let expanded = [...fields.querySelectorAll('input,select')].some(input => input.value);
+  function render() {
+    toggle.hidden = !narrow.matches;
+    fields.hidden = narrow.matches && !expanded;
+    toggle.setAttribute('aria-expanded', String(!fields.hidden));
+  }
+  render();
+  narrow.addEventListener('change', render);
+  toggle.addEventListener('click', () => {
+    expanded = !expanded;
+    render();
+  });
+}
+
+setupFilters();
+setupNavigation();
 setupMetrics();
 setupCommands();
 setupChart();
-setupLighting();
+
+// Ordinary document navigations keep native history, focus and form handling.
+document.addEventListener('click', event => {
+  const link = event.target.closest('a[href]');
+  if (!link || event.defaultPrevented || event.button || event.ctrlKey || event.metaKey ||
+      event.shiftKey || event.altKey || link.target || link.hash || link.origin !== location.origin) return;
+  document.body.classList.add('loading');
+});
+document.addEventListener('submit', event => {
+  if (!event.defaultPrevented && event.target.method === 'get') document.body.classList.add('loading');
+});
+window.addEventListener('pageshow', () => document.body.classList.remove('loading'));

@@ -1,0 +1,35 @@
+<dialog id="appearance" class="glass" aria-labelledby="appearance-title">
+  <form method="dialog" autocomplete="off">
+    <div class="line">
+      <h2 id="appearance-title">Aparência</h2>
+      <button class="btn" type="button" data-dismiss aria-label="Cancelar alterações">{{ icon('close') }}</button>
+    </div>
+    <div class="pair">
+      <label>Tema<select name="theme">
+        <option value="dark">Escuro</option><option value="light">Claro</option><option value="system">Sistema</option>
+      </select></label>
+      <label>Material<select name="preset">
+        <option value="pure">Pure</option><option value="subtle">Subtle Glass</option>
+        <option value="balanced">Balanced Glass</option><option value="immersive">Immersive Glass</option>
+        <option value="frosted">Frosted Glass</option><option value="custom" disabled>Personalizado</option>
+      </select></label>
+    </div>
+    <label>Fundo local · JPEG, PNG ou WebP até 1,5 MB
+      <input type="file" name="wallpaper" accept="image/jpeg,image/png,image/webp">
+    </label>
+    <div class="line"><small data-source></small><button type="button" class="btn" data-remove>Usar fundo original</button></div>
+    {% for key,label,limit,unit in [('intensity','Intensidade',100,'%'),('blur','Desfoque',20,'px'),('shade','Luminosidade',150,'%'),('opacity','Opacidade do vidro',100,'%'),('saturation','Saturação',150,'%')] %}
+    <label class="slider">{{ label }}
+      <input type="range" id="{{ key }}" name="{{ key }}" min="{{ 65 if key == 'opacity' else 0 }}" max="{{ limit }}" data-unit="{{ unit }}">
+      <output for="{{ key }}"></output>
+    </label>
+    {% endfor %}
+    <label class="check"><input type="checkbox" name="reduced"> Reduzir efeitos e movimento</label>
+    <small>Prévia em tempo real. As preferências ficam neste navegador.</small>
+    <div class="error" role="alert"></div>
+    <div class="actions">
+      <button type="button" class="btn" data-reset>Restaurar padrão</button>
+      <button type="submit" class="btn liquid">Salvar</button>
+    </div>
+  </form>
+</dialog>

@@ -18,7 +18,6 @@
   <a class="btn liquid" href="/dashboard/events">{{ icon('events') }} Explorar eventos {{ icon('arrow') }}</a>
 </div>
 <section class="glass metrics" aria-label="Indicadores">
-  <div class="ribbon" aria-hidden="true"></div>
   {% for glyph,label,description,value,url in [
     ('repo','Repositórios', 'com pelo menos 1 evento', kpis.repositories,'/dashboard/repositories'),
     ('pull_request','Eventos de PR', 'uma PR pode gerar vários eventos', kpis.pull_requests,'/dashboard/events?event_type=pull_request'),
@@ -34,7 +33,7 @@
 </section>
 {% if not kpis.total_events %}<p>Nenhum evento recebido ainda.</p>{% endif %}
 <div class="layout">
-  <section id="atividade" class="glass panel wide shine">
+  <section id="atividade" class="glass panel wide">
     <div class="line"><h2>{{ icon('chart') }}Atividade diária</h2>
       <div class="period" hidden role="group" aria-label="Período">
         <button aria-pressed="false" data-days="7">7 dias</button>
@@ -47,17 +46,17 @@
       <span class="zero" aria-hidden="true">0</span>
       {% for d in daily %}
         {% set date = d.day[8:] ~ '/' ~ d.day[5:7] %}
-        <button class="sample" data-count="{{ d.count }}" aria-label="{{ d.day }} UTC, {{ d.count }} eventos">
+        <button class="sample" data-count="{{ d.count }}" aria-label="{{ date }} · {{ d.count }} {{ 'evento' if d.count == 1 else 'eventos' }} em {{ d.day[:4] }} UTC">
           <i style="height:{{ d.count / max_daily * 100 }}%"></i>
-          <span class="tip">{{ date }} · {{ d.count }}</span>
-          <span class="date">{{ date }}</span>
+          <span class="tip" aria-hidden="true">{{ date }} · {{ d.count }} {{ 'evento' if d.count == 1 else 'eventos' }}</span>
+          <span class="date" aria-hidden="true">{{ date }}</span>
         </button>
       {% endfor %}
     </div>
   </section>
   <section class="glass panel">
-    <h2>O que compõe o histórico</h2>
-    <p>Cada evento corresponde a uma entrega do GitHub.</p>
+    <h2>Eventos por tipo</h2>
+    <p>Histórico completo do GitHub</p>
     {{ distribution(event_types,'event_type') }}
     <h2 id="severidade">Severidade</h2>
     <p>Alertas incluem eventos de severidade alta ou crítica.</p>

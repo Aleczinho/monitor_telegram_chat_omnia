@@ -13,12 +13,12 @@ def test_dashboard_assets_and_empty_chart(client):
     assert response.text.count('data-count="0"') == 14
     assert response.text.count('style="height:0.0%"') == 14
     assert "Nenhum evento recebido ainda" in response.text
-    for asset in ("liquid.css", "dashboard.js", "omnia.svg"):
+    for asset in ("liquid.css", "dashboard.js", "appearance.js", "omnia.svg", "favicon.svg"):
         path = "/dashboard/assets/" + asset
         assert path in response.text
         resource = client.get(path)
         assert resource.status_code == 200
-        if asset == "omnia.svg":
+        if asset.endswith(".svg"):
             ElementTree.fromstring(resource.content)
 
 

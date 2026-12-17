@@ -18,7 +18,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Omnia{% endblock %} · Omnia Monitor</title>
-  <link rel="icon" href="/dashboard/assets/omnia.svg">
+  <link rel="icon" href="/dashboard/assets/favicon.svg">
+  <meta name="theme-color" content="#0b0e14">
+  <script src="/dashboard/assets/appearance.js"></script>
   <link rel="stylesheet" href="/dashboard/assets/liquid.css">
   <script defer src="/dashboard/assets/dashboard.js"></script>
 </head>
@@ -27,37 +29,39 @@
 <a class="skip" href="#conteudo">Ir para o conteúdo</a>
 <div class="ambient" aria-hidden="true"></div>
 <aside class="glass frost">
-  <a class="brand" href="/dashboard"><img src="/dashboard/assets/omnia.svg" alt="" width="39" height="39">omnia<span>/ monitor</span></a>
-  <nav aria-label="Principal">
+  <button class="rail-toggle" type="button" aria-controls="navigation" aria-expanded="true" aria-label="Recolher menu" hidden>{{ icon('right') }}</button>
+  <a class="brand" href="/dashboard" aria-label="Omnia Monitor"><img src="/dashboard/assets/omnia.svg" alt="" width="34" height="34"><span>omnia <em>Monitor</em></span></a>
+  <nav id="navigation" aria-label="Principal">
     {% for key,label,url in links %}
       {% if loop.first %}<small>Monitoramento</small>{% elif key == 'repo' %}<small>GitHub</small>{% elif key == 'send' %}<small>Telegram</small>{% endif %}
-      <a href="{{ url }}" {% if key == active %}aria-current="page"{% endif %}>{{ icon(key) }}{{ label }}</a>
+      <a href="{{ url }}" {% if key == active %}aria-current="page"{% endif %}>{{ icon(key) }}<span>{{ label }}</span></a>
     {% endfor %}
     {% set bot = request.app.state.settings.telegram_bot_username %}
     {% if bot %}
       <a href="https://t.me/{{ bot }}" target="_blank" rel="noopener noreferrer"
-         title="Abrir @{{ bot }} no Telegram">{{ icon('user-plus') }}Adicionar bot {{ icon('external') }}</a>
+         title="Abrir @{{ bot }} no Telegram">{{ icon('user-plus') }}<span>Adicionar bot</span>{{ icon('external') }}</a>
     {% endif %}
   </nav>
   <footer>
-    <a href="/metrics">{{ icon('chart') }}Métricas {{ icon('external') }}</a>
-    <a href="/health/ready">{{ icon('events') }}Readiness {{ icon('external') }}</a>
+    <a href="/metrics">{{ icon('chart') }}<span>Métricas</span>{{ icon('external') }}</a>
+    <a href="/health/ready">{{ icon('events') }}<span>Prontidão</span>{{ icon('external') }}</a>
     <code>Omnia Monitor · v{{ app_version }}</code>
   </footer>
 </aside>
 <div class="workspace">
   <header class="glass frost">
     <div class="crumb"><a href="/dashboard">Monitor</a>{{ icon('right') }}{{ self.title() }}</div>
-    <button class="search" type="button" data-command hidden>{{ icon('search') }} Buscar <kbd>Ctrl K</kbd></button>
+    <button class="search" aria-keyshortcuts="Control+k Meta+k" aria-haspopup="dialog" type="button" data-command hidden>{{ icon('search') }} Buscar <kbd>Ctrl K</kbd></button>
+    <button class="btn settings" hidden type="button" aria-label="Aparência" title="Aparência" aria-haspopup="dialog" aria-controls="appearance">{{ icon('settings') }}</button>
     <a class="refresh btn" href="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}" aria-label="Atualizar página" title="Atualizar página">{{ icon('refresh') }}</a>
   </header>
   <main id="conteudo" tabindex="-1">{% block content %}{% endblock %}</main>
-  <div class="utilities"><a href="/metrics">Métricas ↗</a><a href="/health/ready">Readiness ↗</a> v{{ app_version }}</div>
+  <div class="utilities"><a href="/metrics">Métricas ↗</a><a href="/health/ready">Prontidão ↗</a> v{{ app_version }}</div>
 </div>
 <dialog class="glass" aria-label="Comandos e busca" id="commands">
   <form id="event-search" action="/dashboard/events" method="get">
     {{ icon('search') }}
-    <input name="q" type="search" aria-label="Buscar eventos" placeholder="Buscar eventos ou repositórios" maxlength="120" autofocus>
+    <input name="q" type="search" aria-label="Buscar eventos" autocomplete="off" placeholder="Buscar eventos ou repositórios…" maxlength="120" autofocus>
     <button type="button" aria-label="Fechar" class="btn">{{ icon('close') }}</button>
   </form>
   <span class="sr-only" role="status"></span>
@@ -68,5 +72,7 @@
     <a href="/dashboard/events?severity=critical">{{ icon('alert') }}Eventos críticos</a>
   </div>
 </dialog>
+{% include 'dashboard/appearance.html' %}
+<div class="toast" role="status"></div>
 </body>
 </html>
