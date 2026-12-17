@@ -164,11 +164,84 @@ function setupFilters() {
   });
 }
 
+// One moving glass surface per group. The selected route keeps its own marker.
+function setupMotion() {
+  for (const control of document.querySelectorAll('.btn,.search,.period button,.choices>*')) {
+    for (const node of [...control.childNodes]) {
+      if (node.nodeType !== Node.TEXT_NODE || !node.textContent.trim()) continue;
+      const label = document.createElement('span');
+      label.className = 'motion-label';
+      node.replaceWith(label);
+      label.append(node);
+    }
+  }
+
+  const groups = '#navigation,aside footer,.period,.delivery-filters,.filters,.choices';
+  for (const group of document.querySelectorAll(groups)) {
+    group.classList.add('glide');
+    const items = group.querySelectorAll(':scope > :is(a,button)');
+    let hovered;
+    function position() {
+      const focused = group.querySelector(':focus-visible');
+      const active = group.querySelector('[aria-current],[aria-pressed=true],.selected');
+      const item = hovered || focused || active;
+      if (!item || !item.offsetWidth) {
+        group.classList.remove('tracking');
+        return;
+      }
+      const {offsetLeft, offsetTop, offsetWidth, offsetHeight} = item;
+      group.style.setProperty('--left', offsetLeft + 'px');
+      group.style.setProperty('--top', offsetTop + 'px');
+      group.style.setProperty('--width', offsetWidth + 'px');
+      group.style.setProperty('--height', offsetHeight + 'px');
+      group.classList.add('tracking');
+    }
+    for (const item of items) {
+      item.addEventListener('pointerenter', event => {
+        if (event.pointerType === 'touch') return;
+        hovered = item;
+        position();
+      });
+    }
+    function restore() {
+      hovered = null;
+      position();
+    }
+    group.addEventListener('pointerleave', restore);
+    group.addEventListener('focusin', restore);
+    group.addEventListener('focusout', () => requestAnimationFrame(position));
+    group.addEventListener('click', position);
+    if (group.matches('.choices')) {
+      // Keyboard selection in the command palette leaves focus in the search input.
+      const observer = new MutationObserver(restore);
+      for (const item of items) observer.observe(item, {attributeFilter:['class','hidden']});
+    }
+    if ('ResizeObserver' in window) new ResizeObserver(position).observe(group);
+    position();
+  }
+
+  // Keep the reflection local to the control under the pointer.
+  const fine = matchMedia('(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference)');
+  let frame;
+  document.addEventListener('pointermove', event => {
+    if (!fine.matches || frame || document.documentElement.classList.contains('reduced')) return;
+    const target = event.target.closest('.glide > :is(a,button),.search,.btn,.metrics a');
+    if (!target) return;
+    frame = requestAnimationFrame(() => {
+      frame = null;
+      const rect = target.getBoundingClientRect();
+      target.style.setProperty('--shine-x', event.clientX - rect.left + 'px');
+      target.style.setProperty('--shine-y', event.clientY - rect.top + 'px');
+    });
+  });
+}
+
 setupFilters();
 setupNavigation();
 setupMetrics();
 setupCommands();
 setupChart();
+setupMotion();
 
 // Ordinary document navigations keep native history, focus and form handling.
 document.addEventListener('click', event => {

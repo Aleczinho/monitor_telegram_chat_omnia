@@ -14,8 +14,11 @@
   --small:6px; --radius:10px; --panel:14px;
   --rail:226px; --fixed:5; --sticky:4; --overlay:10;
   --fast:130ms; --normal:190ms; --slow:280ms; --ease:cubic-bezier(.2,.8,.2,1);
-  --intensity:24%; --blur:6px; --shade:92%; --saturation:85%; --opacity:87%;
-  --wallpaper:var(--default-wallpaper); --frost:blur(16px) saturate(115%);
+  --intensity:68%; --blur:3px; --shade:96%; --saturation:106%; --opacity:72%;
+  --wallpaper:var(--default-wallpaper); --frost:blur(20px) saturate(145%);
+  --rim:color-mix(in srgb,var(--accent) 24%,var(--line));
+  --polish:linear-gradient(120deg,#ffffff16,transparent 28%,transparent 72%,#87caff0b);
+  --spring:cubic-bezier(.2,.86,.24,1.14);
   --hover:color-mix(in srgb,var(--text) 7%,transparent);
   --selection:color-mix(in srgb,var(--primary) 16%,var(--surface));
   --edge:1px solid var(--line); --inset:inset 0 1px var(--reflection);
@@ -37,7 +40,7 @@ body {
 }
 .ambient {
   position:fixed; inset:-32px; pointer-events:none; z-index:-1;
-  background:var(--wallpaper) center/cover no-repeat; opacity:calc(var(--intensity) * .45);
+  background:var(--wallpaper) center/cover no-repeat; opacity:calc(var(--intensity) * .68);
   filter:blur(var(--blur)) brightness(var(--shade)) saturate(var(--saturation));
 }
 h1,h2,p { margin:0 }
@@ -66,13 +69,20 @@ p a:hover,.line a:hover,summary:hover,.utilities a:hover { text-decoration:under
   background:var(--surface); border:var(--edge); border-radius:var(--panel); box-shadow:var(--shadow);
 }
 @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
-  .glass { background:color-mix(in srgb,var(--surface) max(92%,var(--opacity)),transparent) }
-  :is(header,aside,dialog).glass {
-    background:color-mix(in srgb,var(--surface) var(--opacity),transparent);
-    -webkit-backdrop-filter:var(--frost); backdrop-filter:var(--frost);
-    box-shadow:var(--inset),var(--shadow);
+  .glass {
+    background:var(--polish),color-mix(in srgb,var(--surface) max(84%,var(--opacity)),transparent);
+    border-color:var(--rim); box-shadow:var(--inset),0 8px 24px #02091910;
   }
-  dialog.glass { background:color-mix(in srgb,var(--raised) 96%,transparent) }
+  :is(header,aside,dialog).glass {
+    background:var(--polish),color-mix(in srgb,var(--surface) var(--opacity),transparent);
+    -webkit-backdrop-filter:var(--frost); backdrop-filter:var(--frost);
+    box-shadow:inset 0 1px #ffffff30,inset 1px 0 #ffffff0e,0 10px 28px #0309161f;
+  }
+  dialog.glass { background:var(--polish),color-mix(in srgb,var(--raised) 89%,transparent) }
+  .metrics.glass {
+    background:var(--polish),color-mix(in srgb,var(--surface) max(76%,var(--opacity)),transparent);
+    backdrop-filter:var(--frost); -webkit-backdrop-filter:var(--frost);
+  }
 }
 .line,.heading,.pager,.actions,.btn,header,.crumb,.search,aside a,h2,.line a,
 .metrics span,.version,.states,.badge,#commands form,.choices>*,.source,.utilities,.check {
@@ -89,6 +99,11 @@ p a:hover,.line a:hover,summary:hover,.utilities a:hover { text-decoration:under
 .btn:active,button:active { transform:translateY(1px) }
 .btn.liquid { color:var(--contrast); background:var(--action); border-color:transparent }
 .btn.liquid:hover { background:var(--pressed) }
+.btn,.btn.liquid,.search,.period {
+  background-image:linear-gradient(155deg,#ffffff1f,transparent 54%,#89caff0b);
+  box-shadow:inset 0 1px #ffffff26,inset 0 -2px 5px #091d421c,0 2px 5px #04132814;
+}
+.btn.liquid { border-color:#94cbff70 }
 .rail-toggle,.settings,.refresh,#commands .btn,#appearance .line:first-child .btn { width:36px; padding:0; flex:none }
 .rail-toggle { position:absolute; top:17px; right:12px; border-color:transparent; background:transparent; box-shadow:none }
 .rail-toggle .icon { transition:transform var(--normal) var(--ease); transform:rotate(180deg) }
@@ -129,7 +144,7 @@ kbd { margin-left:auto; font-size:11px; border:var(--edge); border-radius:4px; p
   background:color-mix(in srgb,var(--bg) 88%,transparent); padding:5px 9px; border-radius:var(--small);
 }
 :root:not([data-theme=light]) .heading h1 { text-shadow:0 1px 4px var(--bg) }
-:root[data-theme=light] .ambient { opacity:calc(var(--intensity) * .38) }
+:root[data-theme=light] .ambient { opacity:calc(var(--intensity) * .44) }
 :root[data-theme=light] .heading h1 { text-shadow:0 1px 4px var(--surface) }
 .utilities { display:none }
 @media (min-width:1024px) and (min-height:661px) {
@@ -169,12 +184,14 @@ kbd { margin-left:auto; font-size:11px; border:var(--edge); border-radius:4px; p
   background:linear-gradient(var(--line) 1px,transparent 1px) 0 0/100% 25%;
   border-bottom:var(--edge); color:var(--muted); font-size:11px;
 }
-.peak,.zero { position:absolute; right:calc(100% + 8px); transform:translateY(-50%) }
+.peak,.zero { position:absolute; right:calc(100% + 8px); transform:translateY(-50%); white-space:nowrap }
 .zero { top:100% }
 .sample { flex:1; position:relative }
 .sample i {
   position:absolute; bottom:0; left:50%; width:56%; max-width:38px; transform:translateX(-50%);
-  border-radius:3px 3px 0 0; background:var(--primary); transition:height var(--normal) var(--ease);
+  border-radius:5px 5px 0 0; background:linear-gradient(#ffffff26,transparent 45%),var(--primary);
+  box-shadow:inset 0 1px #ffffff65,inset 1px 0 #ffffff25;
+  transition:height var(--normal) var(--ease),background-color var(--normal);
 }
 .sample:is(:hover,:focus) { background:var(--hover) }
 .sample:is(:hover,:focus) i { background:var(--accent) }
@@ -189,8 +206,8 @@ kbd { margin-left:auto; font-size:11px; border:var(--edge); border-radius:4px; p
 .sample:last-child .tip,.sample:nth-last-child(2) .tip { left:auto; right:0; transform:none }
 .sample:first-of-type .tip,.week .sample:nth-of-type(8) .tip { left:0; transform:none }
 #severidade { border-top:var(--edge); padding-top:18px; margin:18px 0 0 }
-.distribution { display:grid; align-items:center; gap:12px; grid-template-columns:minmax(100px,1fr) 1fr 4ch; padding:6px 0; font-size:var(--label) }
-.distribution strong { text-align:right }
+.distribution { display:grid; align-items:center; gap:12px; grid-template-columns:minmax(100px,1fr) minmax(0,1fr) minmax(6ch,max-content); padding:6px 0; font-size:var(--label) }
+.distribution strong { text-align:right; white-space:nowrap }
 .distribution:hover,.feed li:hover,.source:hover { background:var(--hover) }
 .track { height:5px; background:var(--line); border-radius:3px }
 .track i { display:block; height:100%; background:var(--tone,var(--primary)); border-radius:inherit }
@@ -307,7 +324,7 @@ input[type=file] { padding:6px; font-size:var(--meta) }
   .filters .btn { flex:1 0 auto }
   .tip { left:auto; right:0; transform:none }
   .sample:nth-of-type(-n+7) .tip,.week .sample:nth-of-type(-n+10) .tip { left:0; right:auto }
-  .graph { margin-inline:32px 8px }
+  .graph { margin-inline:44px 8px }
   .graph:not(.week) .sample:not(:nth-of-type(4n+1)):not(:last-child) .date,
   .week .sample:nth-of-type(even) .date { display:none }
   dl { grid-template-columns:1fr; gap:4px }
@@ -319,15 +336,83 @@ input[type=file] { padding:6px; font-size:var(--meta) }
   .pair { grid-template-columns:1fr }
   .slider { grid-template-columns:92px minmax(0,1fr) 40px }
 }
+/* A single highlight glides between targets, even when the controls wrap. */
+.glide { position:relative; isolation:isolate }
+.glide::before {
+  content:""; position:absolute; left:0; top:0; z-index:-1; pointer-events:none;
+  width:var(--width,0); height:var(--height,0); opacity:0;
+  transform:translate3d(var(--left,0),var(--top,0),0);
+  border-radius:var(--radius);
+  background:linear-gradient(105deg,#ffffff1a,transparent 60%,#cdeaff14),
+    color-mix(in srgb,var(--primary) 22%,transparent);
+  box-shadow:inset 0 1px #ffffff46,inset 0 0 0 1px #8ac6ff47,0 4px 12px #03173624;
+  transition:opacity var(--fast);
+}
+.glide.tracking::before { opacity:1 }
+.glide.tracking > :is(a,button):is([aria-current],[aria-pressed=true],.selected,:hover,:focus-visible) {
+  background:transparent; box-shadow:none; color:var(--text);
+}
+.glide.tracking.filters > a { background-color:transparent }
+.glide.tracking > :is(a,button):is(:hover,:focus-visible) .icon:first-child { color:var(--accent) }
+.period.glide.tracking [aria-pressed=true] { color:var(--accent) }
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  :is(.glide > a,.glide > button,.search,.btn,.metrics a) { position:relative }
+  :root:not(.reduced) :is(.glide > a,.glide > button,.search,.btn,.metrics a)::after {
+    content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
+    background:radial-gradient(90px circle at var(--shine-x,50%) var(--shine-y,50%),#c4e6ff30,transparent);
+    opacity:0; transition:opacity var(--normal);
+  }
+  :root:not(.reduced) :is(.glide > a,.glide > button,.search,.btn,.metrics a):hover::after { opacity:1 }
+}
+@keyframes slide-label {
+  from { transform:translateX(0); opacity:1 }
+  35% { transform:translateX(9px); opacity:.66 }
+  to { transform:translateX(5px); opacity:1 }
+}
+@keyframes roll-label {
+  0% { transform:translateY(0); opacity:1 }
+  38% { transform:translateY(-42%); opacity:0 }
+  39% { transform:translateY(52%); opacity:0 }
+  100% { transform:translateY(0); opacity:1 }
+}
 @keyframes lift { from { opacity:0; transform:translateY(5px) } }
 @keyframes highlight { from { color:var(--accent); transform:translateY(-3px) } }
 @keyframes progress { from { transform:scaleX(0) } to { transform:scaleX(.92) } }
 @media (prefers-reduced-motion:no-preference) {
+  .glide.tracking::before {
+    transition:transform 320ms var(--spring),width var(--normal) var(--ease),
+      height var(--normal) var(--ease),opacity var(--fast);
+  }
+  .motion-label { display:inline-block; pointer-events:none }
+  :is(.btn,.search,.period button,.choices>*):is(:hover,:focus-visible) .motion-label,
+  .choices .selected .motion-label { animation:roll-label 300ms var(--ease) }
+  aside a:not(.brand) span,.glide .icon,.metrics :is(span,strong),.distribution>span:first-child,
+  .distribution strong,.track i,.btn:not(.refresh) .icon {
+    transition:transform var(--slow) var(--spring),color var(--normal),opacity var(--normal);
+  }
+  @media (min-width:1024px) and (min-height:661px) {
+    body:not(.compact) aside a:not(.brand):is(:hover,:focus-visible) span {
+      transform:translateX(5px); animation:slide-label 340ms var(--ease);
+    }
+    .compact aside a:not(.brand):is(:hover,:focus-visible) .icon:first-child {
+      transform:translateY(-2px) scale(1.23) rotate(-7deg);
+    }
+  }
+  .glide a:is(:hover,:focus-visible) .icon:first-child { transform:translateX(2px) scale(1.13) }
+  .btn:not(.refresh):is(:hover,:focus-visible) .icon:last-child { transform:translateX(3px) }
+  .btn:not(.glide .btn):hover:not(:active),.search:hover:not(:active) { transform:translateY(-2px) }
+  .metrics a:is(:hover,:focus-visible) span { transform:translateX(4px); text-decoration:none }
+  .metrics a:is(:hover,:focus-visible) strong { transform:translateY(-3px) }
+  .distribution:is(:hover,:focus-visible)>span:first-child { transform:translateX(4px) }
+  .distribution:is(:hover,:focus-visible) strong { transform:translateX(-3px); color:var(--accent) }
+  .distribution:is(:hover,:focus-visible) .track i { transform:scaleY(1.55) }
+  .tip { translate:0 6px; transition:translate var(--normal) var(--spring),opacity var(--normal) }
+  .sample:is(:hover,:focus) .tip { translate:0 0 }
   @view-transition { navigation:auto }
   ::view-transition-group(navigation) { animation-duration:var(--slow); animation-timing-function:var(--ease) }
   .resizing aside { transition:width var(--slow) var(--ease) }
   .resizing .workspace { transition:margin-left var(--slow) var(--ease) }
-  .resizing:not(.compact) aside a span,.toast:not(:empty),details[open] pre {
+  .resizing:not(.compact) aside .brand span,.toast:not(:empty),details[open] pre {
     animation:lift var(--normal) var(--ease) backwards;
   }
   dialog[open] { animation:open-dialog var(--normal) var(--ease) }
@@ -350,12 +435,12 @@ input[type=file] { padding:6px; font-size:var(--meta) }
 }
 .reduced .ambient { filter:none }
 .reduced .loading header::after { display:none }
-.reduced :is(aside,header,dialog).glass { backdrop-filter:none; -webkit-backdrop-filter:none; background:var(--surface) }
+.reduced :is(aside,header,dialog,.metrics).glass { backdrop-filter:none; -webkit-backdrop-filter:none; background:var(--surface) }
 @media (prefers-reduced-motion:reduce) {
   *,*::before,*::after { transition:none!important; animation:none!important }
   button:active,.btn:active { transform:none }
 }
 @media (prefers-reduced-transparency:reduce),(prefers-contrast:more) {
-  .glass,:is(aside,header,dialog).glass { background:var(--surface); backdrop-filter:none; -webkit-backdrop-filter:none; border-color:var(--control) }
+  .glass,:is(aside,header,dialog,.metrics).glass { background:var(--surface); backdrop-filter:none; -webkit-backdrop-filter:none; border-color:var(--control) }
   .ambient { display:none }
 }

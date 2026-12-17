@@ -6,13 +6,13 @@
   const presets = {
     pure:      [0, 0, 100, 100, 100],
     subtle:    [24, 6, 92, 87, 85],
-    balanced:  [46, 4, 100, 80, 95],
-    immersive: [78, 2, 105, 68, 110],
+    balanced:  [68, 3, 96, 72, 106],
+    immersive: [88, 1, 105, 65, 115],
     frosted:   [62, 16, 100, 78, 75]
   };
   const fields = ['intensity', 'blur', 'shade', 'opacity', 'saturation'];
   const material = name => Object.fromEntries(fields.map((field, i) => [field, presets[name][i]]));
-  const defaults = {theme:'dark', preset:'subtle', image:'', reduced:false, ...material('subtle')};
+  const defaults = {theme:'dark', preset:'balanced', image:'', reduced:false, ...material('balanced')};
   const validImage = url => typeof url === 'string' && /^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/]+=*$/.test(url);
   let saved = {...defaults};
   try {
