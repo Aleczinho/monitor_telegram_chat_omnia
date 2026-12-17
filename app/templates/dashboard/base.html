@@ -13,16 +13,16 @@
 {% set current = 'package' if filters and filters.event_type == 'pull_request' and filters.q|lower == 'dependabot'
   else filters.event_type if filters and filters.event_type in ['pull_request','workflow_run'] else active %}
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" style="--default-wallpaper:url('{{ assets['aurora.svg'] }}')">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Omnia{% endblock %} · Omnia Monitor</title>
-  <link rel="icon" href="/dashboard/assets/favicon.svg">
+  <link rel="icon" href="{{ assets['favicon.svg'] }}">
   <meta name="theme-color" content="#0b0e14">
-  <script src="/dashboard/assets/appearance.js"></script>
-  <link rel="stylesheet" href="/dashboard/assets/liquid.css">
-  <script defer src="/dashboard/assets/dashboard.js"></script>
+  <script src="{{ assets['appearance.js'] }}"></script>
+  <link rel="stylesheet" href="{{ assets['liquid.css'] }}">
+  <script defer src="{{ assets['dashboard.js'] }}"></script>
 </head>
 <body>
 {{ symbols() }}
@@ -30,7 +30,7 @@
 <div class="ambient" aria-hidden="true"></div>
 <aside class="glass frost">
   <button class="rail-toggle" type="button" aria-controls="navigation" aria-expanded="true" aria-label="Recolher menu" hidden>{{ icon('right') }}</button>
-  <a class="brand" href="/dashboard" aria-label="Omnia Monitor"><img src="/dashboard/assets/omnia.svg" alt="" width="34" height="34"><span>omnia <em>Monitor</em></span></a>
+  <a class="brand" href="/dashboard" aria-label="Omnia Monitor"><img src="{{ assets['omnia.svg'] }}" alt="" width="34" height="34"><span>omnia <em>Monitor</em></span></a>
   <nav id="navigation" aria-label="Principal">
     {% for key,label,url in links %}
       {% if loop.first %}<small>Monitoramento</small>{% elif key == 'repo' %}<small>GitHub</small>{% elif key == 'send' %}<small>Telegram</small>{% endif %}
