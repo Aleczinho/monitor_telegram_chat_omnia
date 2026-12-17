@@ -10,3 +10,6 @@ __pycache__/
 *.sqlite3-wal
 *.egg-info/
 .vscode/settings.json
+skills-lock.json
+.claude
+.agents

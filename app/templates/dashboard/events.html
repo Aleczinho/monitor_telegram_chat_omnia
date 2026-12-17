@@ -13,38 +13,41 @@
 {% if current == 'package' %}
 <p>PRs com “dependabot” no título, repositório ou mensagem. <a href="/dashboard/events?event_type=pull_request&q=bump">Buscar também por “bump” →</a></p>
 {% endif %}
-<form class="toolbar glass frost" method="get" action="/dashboard/events">
+<form class="toolbar glass" method="get" autocomplete="off" action="/dashboard/events">
   {% if filters.repository %}<input type="hidden" name="repository" value="{{ filters.repository }}">{% endif %}
-  <label>Busca<input type="search" name="q" maxlength="120" placeholder="Título, repositório ou mensagem" value="{{ filters.q }}"></label>
+  <label>Busca<input type="search" name="q" maxlength="120" placeholder="Título, repositório ou mensagem…" value="{{ filters.q }}"></label>
   {% if filters.status %}<input type="hidden" name="status" value="{{ filters.status }}">{% endif %}
-  <label>Severidade<select name="severity">
-    <option value="">Sem filtro</option>
-    {% for key,text in [('critical','Crítica'),('high','Alta'),('info','Informativa'),('low','Baixa')] %}
-      <option value="{{ key }}" {% if filters.severity == key %}selected{% endif %}>{{ text }}</option>
-    {% endfor %}
-  </select></label>
-  <label>Quem<select name="actor_kind">
-    <option value="">Pessoas e bots</option>
-    <option value="human" {% if filters.actor_kind == 'human' %}selected{% endif %}>Pessoas</option>
-    <option value="bot" {% if filters.actor_kind == 'bot' %}selected{% endif %}>Bots</option>
-  </select></label>
-  <label>Responsável pela ação<input type="search" name="actor" maxlength="80" placeholder="Login" value="{{ filters.actor }}"></label>
-  <label>Autor da PR<input type="search" name="pr_author" maxlength="80" placeholder="Login" value="{{ filters.pr_author }}"></label>
-  <label>Ação<select name="action">
-    <option value="">Todas</option>
-    {% for key,label in actions.items() %}
-      <option value="{{ key }}" {% if filters.action == key %}selected{% endif %}>{{ label }}</option>
-    {% endfor %}
-  </select></label>
-  <label>Tipo<select name="event_type">
-    <option value="">Todos</option>
-    {% for t in event_type_options %}
-      <option value="{{ t }}" {% if filters.event_type == t %}selected{% endif %}>{{ event_label(t) }}</option>
-    {% endfor %}
-    {% if filters.event_type and filters.event_type not in event_type_options %}
-      <option value="{{ filters.event_type }}" selected>{{ event_label(filters.event_type) }}</option>
-    {% endif %}
-  </select></label>
+  <button type="button" class="btn more-filters" aria-controls="extra-filters" aria-expanded="true" hidden>Filtros avançados</button>
+  <div id="extra-filters">
+    <label>Severidade<select name="severity">
+      <option value="">Sem filtro</option>
+      {% for key,text in [('critical','Crítica'),('high','Alta'),('info','Informativa'),('low','Baixa')] %}
+        <option value="{{ key }}" {% if filters.severity == key %}selected{% endif %}>{{ text }}</option>
+      {% endfor %}
+    </select></label>
+    <label>Quem<select name="actor_kind">
+      <option value="">Pessoas e bots</option>
+      <option value="human" {% if filters.actor_kind == 'human' %}selected{% endif %}>Pessoas</option>
+      <option value="bot" {% if filters.actor_kind == 'bot' %}selected{% endif %}>Bots</option>
+    </select></label>
+    <label>Responsável pela ação<input type="search" name="actor" maxlength="80" placeholder="Login…" value="{{ filters.actor }}"></label>
+    <label>Autor da PR<input type="search" name="pr_author" maxlength="80" placeholder="Login…" value="{{ filters.pr_author }}"></label>
+    <label>Ação<select name="action">
+      <option value="">Todas</option>
+      {% for key,label in actions.items() %}
+        <option value="{{ key }}" {% if filters.action == key %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select></label>
+    <label>Tipo<select name="event_type">
+      <option value="">Todos</option>
+      {% for t in event_type_options %}
+        <option value="{{ t }}" {% if filters.event_type == t %}selected{% endif %}>{{ event_label(t) }}</option>
+      {% endfor %}
+      {% if filters.event_type and filters.event_type not in event_type_options %}
+        <option value="{{ filters.event_type }}" selected>{{ event_label(filters.event_type) }}</option>
+      {% endif %}
+    </select></label>
+  </div>
   <button class="btn liquid" type="submit">{{ icon('filter') }} Filtrar</button>
   <a class="btn" href="/dashboard/events">Limpar</a>
 </form>

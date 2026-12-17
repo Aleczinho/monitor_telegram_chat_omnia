@@ -1,25 +1,40 @@
 version: "3.8"
 
+# ---------------------------------------------------------------------------
+# Stack Swarm consolidada para Portainer -> Stacks -> Add stack -> Upload.
+#
+# Tudo o que o projeto precisa está aqui: API + worker, rede externa, volume
+# SQLite, healthchecks, limites e variáveis de ambiente. Em Portainer ->
+# Environment variables, cole os valores de `.env.stack.example` e preencha
+# GITHUB_WEBHOOK_SECRET, TELEGRAM_BOT_TOKEN e TELEGRAM_CHAT_ID (obrigatórias).
+# NUNCA versione segredos reais.
+#
+# API e worker compartilham o MESMO volume SQLite, por isso ficam presos ao
+# mesmo nó (`MONITOR_NODE`). A porta 8067 é publicada em modo host nesse nó;
+# restrinja-a no firewall para que o acesso externo passe pelo proxy HTTPS.
+# ---------------------------------------------------------------------------
+
 services:
   api:
     image: ${MONITOR_IMAGE:-ghcr.io/aleczinho/monitor_telegram_chat_omnia:latest}
-    networks:
-      - saudehd_network
     environment:
-      APP_ENV: production
+      APP_ENV: ${APP_ENV:-production}
       APP_HOST: 0.0.0.0
       APP_PORT: "8067"
       DATABASE_PATH: /data/events.sqlite3
-      GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:?Configure GITHUB_WEBHOOK_SECRET nas variáveis da Stack}
+      GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:?Configure GITHUB_WEBHOOK_SECRET nas variaveis da Stack}
       GITHUB_REPOSITORY: ${GITHUB_REPOSITORY:-healthdevio/projeto-itia-dois}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       WEBHOOK_MAX_BODY_BYTES: ${WEBHOOK_MAX_BODY_BYTES:-1048576}
+      # Quantos dias as entregas concluídas/ignoradas ficam no histórico (o API
+      # também aplica a limpeza na inicialização, então precisa da variável).
+      DEDUP_RETENTION_DAYS: ${DEDUP_RETENTION_DAYS:-90}
       DASHBOARD_ENABLED: ${DASHBOARD_ENABLED:-true}
       DASHBOARD_USERNAME: ${DASHBOARD_USERNAME:-}
       DASHBOARD_PASSWORD: ${DASHBOARD_PASSWORD:-}
       DASHBOARD_PAGE_SIZE: ${DASHBOARD_PAGE_SIZE:-25}
-      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME-ChatOmniaBot}
       DASHBOARD_PUBLIC_URL: ${DASHBOARD_PUBLIC_URL:-https://telegram-monitor.cloud.grupopw2c.com.br/}
+      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME-ChatOmniaBot}
     ports:
       - target: 8067
         published: ${MONITOR_API_PORT:-8067}
@@ -27,6 +42,8 @@ services:
         mode: host
     volumes:
       - monitor_data:/data
+    networks:
+      - saudehd_network
     read_only: true
     tmpfs:
       - /tmp
@@ -74,14 +91,12 @@ services:
 
   worker:
     image: ${MONITOR_IMAGE:-ghcr.io/aleczinho/monitor_telegram_chat_omnia:latest}
-    networks:
-      - saudehd_network
     command: ["python", "-m", "app.worker"]
     environment:
-      APP_ENV: production
+      APP_ENV: ${APP_ENV:-production}
       DATABASE_PATH: /data/events.sqlite3
-      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:?Configure TELEGRAM_BOT_TOKEN nas variáveis da Stack}
-      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:?Configure TELEGRAM_CHAT_ID nas variáveis da Stack}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:?Configure TELEGRAM_BOT_TOKEN nas variaveis da Stack}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:?Configure TELEGRAM_CHAT_ID nas variaveis da Stack}
       TELEGRAM_MESSAGE_THREAD_ID: ${TELEGRAM_MESSAGE_THREAD_ID:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       WORKER_POLL_INTERVAL_SECONDS: ${WORKER_POLL_INTERVAL_SECONDS:-1}
@@ -89,6 +104,8 @@ services:
       WORKER_MAX_ATTEMPTS: ${WORKER_MAX_ATTEMPTS:-8}
       WORKER_RETRY_BASE_SECONDS: ${WORKER_RETRY_BASE_SECONDS:-2}
       DEDUP_RETENTION_DAYS: ${DEDUP_RETENTION_DAYS:-90}
+      # Habilita /health, /health/ready e /metrics no worker (usado no healthcheck).
+      WORKER_HTTP_HOST: 0.0.0.0
       WORKER_HTTP_PORT: "8068"
       AI_PROVIDER: ${AI_PROVIDER:-none}
       AI_API_KEY: ${AI_API_KEY:-}
@@ -96,6 +113,8 @@ services:
       AI_MAX_DIFF_BYTES: ${AI_MAX_DIFF_BYTES:-50000}
     volumes:
       - monitor_data:/data
+    networks:
+      - saudehd_network
     read_only: true
     tmpfs:
       - /tmp
@@ -146,6 +165,6 @@ volumes:
     driver: local
 
 networks:
- saudehd_network:
+  saudehd_network:
     external: true
     name: saudehd_network

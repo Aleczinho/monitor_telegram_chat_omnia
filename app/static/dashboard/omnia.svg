@@ -1,23 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
-  <defs>
-    <linearGradient id="glass" x2=".32" y2=".96">
-      <stop stop-color="#0e0a41"/><stop offset=".09" stop-color="#6954f7"/>
-      <stop offset=".15" stop-color="#e4fcff"/><stop offset=".21" stop-color="#bd94ff"/>
-      <stop offset=".38" stop-color="#4521ba"/><stop offset=".6" stop-color="#190c53"/>
-      <stop offset=".77" stop-color="#7443ed"/><stop offset=".85" stop-color="#efc9ff"/>
-      <stop offset=".88" stop-color="#887cff"/><stop offset="1" stop-color="#20125c"/>
-    </linearGradient>
-    <linearGradient id="edge">
-      <stop stop-color="#62ddff"/><stop offset=".33" stop-color="#604cff"/>
-      <stop offset=".62" stop-color="white"/><stop offset="1" stop-color="#dd69ff"/>
-    </linearGradient>
-    <g id="fold" fill="none" stroke="url(#edge)">
-      <path fill="url(#glass)" d="M15 120C-7 61 74-9 132 15Q178 34 172 86C139 12 97 95 49 108Q28 113 15 120Z"/>
-      <path d="M15 120C8 54 94-12 145 34C92 9 68 113 15 120Z" fill="url(#glass)" opacity=".66"/>
-      <path d="M16 110C20 63 86 5 133 27M29 115C77 97 108 6 157 56" stroke="white" opacity=".6"/>
-      <path d="M48 95Q121-7 164 61" stroke-width="3" opacity=".72"/>
-    </g>
-  </defs>
-  <use href="#fold"/><use href="#fold" transform="rotate(120 100 100)"/>
-  <use href="#fold" transform="rotate(240 100 100)"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+<defs>
+  <linearGradient id="s" x2=".78" y2="1">
+    <stop stop-color="#19458b"/><stop offset=".54" stop-color="#3679e5"/><stop offset="1" stop-color="#123976"/>
+  </linearGradient>
+  <radialGradient id="r"><stop stop-color="#aedaff"/><stop offset="1" stop-color="#90cbff" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="64" height="64" rx="17" fill="url(#s)"/>
+<rect x="1" y="1" width="62" height="62" rx="16" stroke="#d9efff" stroke-opacity=".32"/>
+<circle cx="32" cy="32" r="19" opacity=".42" fill="url(#r)"/>
+<path fill="#e1f1ff" transform="rotate(32 32 32)" d="M32 9C34 26 36 29 48 32C36 35 34 38 32 55C30 38 28 35 16 32C28 29 30 26 32 9Z"/>
+<path fill="white" transform="rotate(32 32 32)" d="M32 20 34 30 40 32 34 34 32 44 30 34 24 32 30 30Z"/>
 </svg>
